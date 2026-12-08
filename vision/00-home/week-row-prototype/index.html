@@ -69,6 +69,13 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .qd{position:absolute;left:50%;bottom:20px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--line)}
 .mk{position:absolute;left:50%;transform:translateX(-50%)}
 .sent{padding:4px 14px 14px;font-size:calc(15px*var(--ts));color:var(--soft)}
+.rows{display:flex;flex-direction:column;gap:2px;padding-top:2px}
+.row{border:0;background:none;font:inherit;color:inherit;display:grid;grid-template-columns:calc(56px*var(--ts)) minmax(0,1fr);align-items:center;gap:8px;min-height:24px;padding:2px 4px;border-radius:8px;cursor:pointer;text-align:left}
+.row[disabled]{cursor:default}.row[aria-pressed=true]{background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.06))}
+.rl{font-size:calc(12px*var(--ts));color:var(--subtle);white-space:nowrap}.rl.today{color:var(--fg);font-weight:600}
+.track{display:flex;gap:3px;height:12px;border-radius:6px;background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.06))}
+.track i{display:block;height:12px;border-radius:6px}
+.pill{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:6px;margin-right:6px;color:#141210;font-size:13px}
 .detail{font-size:14px;color:var(--muted);min-height:21px}
 .base{position:absolute;left:0;right:0;top:24px;height:1px;background:var(--line)}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}
@@ -82,8 +89,8 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 </head>
 <body>
 <section class="band">
-  <h1>The week row, eight ways</h1>
-  <p class="lede">Every card below draws the same week. The first is the row as it ships. Options A to H are from <code>week-row-alternatives.md</code>. Tap a day on any card to see its calls, and try a different week, dark mode or large text.</p>
+  <h1>The week row, ten ways</h1>
+  <p class="lede">Every card below draws the same week. The first is the row as it ships. Options A to I are from <code>week-row-alternatives.md</code>; I is drawn from the owner's sketch. Days roll: the last day is always today, as in the app. Tap a day on any card to see its calls, and try a different week, dark mode or large text.</p>
   <div class="bar">
     <span class="lab">Week</span>
     <div class="seg" id="weeks"></div>
@@ -100,8 +107,12 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 </section>
 <script>
 {
-const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-const LTR=['M','T','W','T','F','S','S'];
+// Rolling: the seven days ending today, today last (HOME-7, as the app's strip does).
+const NOW=new Date();
+const DATES=[...Array(7)].map((_,i)=>new Date(NOW.getFullYear(),NOW.getMonth(),NOW.getDate()-(6-i)));
+const LTR=DATES.map(d=>d.toLocaleDateString('en-GB',{weekday:'narrow'}));
+const SHORT=DATES.map((d,i)=>i===6?'Today':d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}));
+const DAYS=DATES.map((d,i)=>i===6?'Today':i===5?'Yesterday':d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}));
 const TONE={Kai:'terracotta',Sam:'slate',Mara:'olive',Ana:'stone',Jo:'sage',Lee:'olive',Ravi:'sage'};
 const c=(who,dir,min)=>({who,dir,min});
 const WEEKS={
@@ -112,17 +123,19 @@ const WEEKS={
 };
 const OPTS=[
  {id:'now',name:'Today',sub:'As it ships',idea:'One bar per call. Height is how long, fill is the person, a pink or teal rim is who called.',pro:['Shows who, which way and how long','Already built and tested'],con:['Person colour cannot be decoded on the card','Direction is hue on a 3dp line; needs the key']},
- {id:'A',name:'A. Above and below the line',sub:'Recommended to try first',rec:1,idea:'Your calls rise above a baseline, theirs hang below. Colour repeats what position says.',pro:['Direction reads from shape, no key needed','Symmetric by construction; survives greyscale'],con:['"Below the line" can read as a shortfall','Half the height per side on busy days']},
+ {id:'A',name:'A. Above and below the line',sub:'Strongest of the vertical options',idea:'Your calls rise above a baseline, theirs hang below. Colour repeats what position says.',pro:['Direction reads from shape, no key needed','Symmetric by construction; survives greyscale'],con:['"Below the line" can read as a shortfall','Half the height per side on busy days']},
  {id:'B',name:'B. Filled for you, outlined for them',sub:'Shape instead of hue',idea:'Same bars, one neutral tone. A call you made is solid; a call they made is an outline.',pro:['Works in greyscale and every CVD','No new colours, smallest code change'],con:['Solid outweighs hollow: "you" looks bigger','A short hollow bar can look empty']},
  {id:'C',name:'C. One dot per call',sub:'Presence only',idea:'A dot per call, stacked up the day. Filled is you, a ring is them. Length is dropped.',pro:['Quietest, fits busy days easily','Purest "presence over metrics"'],con:['Loses how long you talked','Stacked dots drift towards a tally']},
  {id:'D',name:'D. Faces, not colours',sub:'Who, on the card',idea:'Each call is a small avatar wearing the direction rim, as in the day sheet.',pro:['Answers who without a tap','Warmest; matches the day sheet'],con:['Two fit a day; a third needs a count or a crop','Under the curtain every face is "S"']},
  {id:'E',name:'E. One split bar per day',sub:'Total talk, split by direction',idea:'One bar per day, as tall as the day\'s talk time, split into your part and theirs.',pro:['Busy days are never a layout problem','Deletes the fitting code'],con:['A split is one step from a ratio','Loses the per-call grain']},
  {id:'F',name:'F. A sentence',sub:'Words instead of a chart',idea:'One line in the card\'s voice saying who called whom this week.',pro:['Nothing to decode, reads under the curtain','Context, not logistics'],con:['Loses when; slower than a glance','Wraps at large text; "2 others" is a count']},
  {id:'G',name:'G. Off the card',sub:'Link only',idea:'The card keeps "See your week" and the Week screen carries the chart.',pro:['Home stays a launchpad, not a dashboard','Shorter cards, every encoding problem gone'],con:['The reciprocity nudge needs a tap, so it goes unseen','Undoes HOME-7 and HOME-8']},
+ {id:'I',name:'I. Days as rows',sub:'From the owner\'s sketch, counts left out',rec:1,idea:'Seven rows under Next up, today at the bottom. Each call is a segment in its direction\'s colour; length is how long you talked.',pro:['Length reads as time, with about 4x the room','Direction is the fill itself: no rim, no ring','Keeps the per-call grain'],con:['Seven rows make the card taller','A row is not a 48dp target; tap the chart to open the week']},
+ {id:'J',name:'I, with the counts',sub:'The sketch as drawn',idea:'The same rows, with your calls and their calls counted in the header.',pro:['The week\'s balance in two numbers'],con:['A count on the card face: rules.md Design 9 and HOME-8\'s guard','Two numbers side by side read as a score to even up']},
  {id:'H',name:'H. Neutral fill',sub:'Today, minus the person colour',idea:'Today\'s bar and rim, with one neutral fill and no black ring.',pro:['Removes the channel that says nothing','Lowest risk; everything else unchanged'],con:['Direction still rests on hue alone','Still needs the key']}
 ];
 const CMP=[['','Direction without the key','CVD and greyscale','Equal weight both ways','Keeps length','No count on card','Busy days'],
- ['Today','No','Partly','Yes','Yes','Yes','Fitted, thins the mark'],['A','Yes','Yes','Yes','Yes','Yes','Half room per side'],['B','Mostly','Yes','No','Yes','Yes','As today'],['C','Mostly','Yes','No','No','Drifts to a tally','Easy'],['D','Yes','Partly','Yes','No','Needs "+1"','Two per day'],['E','No','Partly','Yes','Yes','Yes','Solved'],['F','Yes','Yes','Yes','No','"2 others"','Wraps'],['G','n/a','n/a','n/a','n/a','Yes','n/a'],['H','No','Partly','Yes','Yes','Yes','As today']];
+ ['Today','No','Partly','Yes','Yes','Yes','Fitted, thins the mark'],['A','Yes','Yes','Yes','Yes','Yes','Half room per side'],['B','Mostly','Yes','No','Yes','Yes','As today'],['C','Mostly','Yes','No','No','Drifts to a tally','Easy'],['D','Yes','Partly','Yes','No','Needs "+1"','Two per day'],['E','No','Partly','Yes','Yes','Yes','Solved'],['F','Yes','Yes','Yes','No','"2 others"','Wraps'],['G','n/a','n/a','n/a','n/a','Yes','n/a'],['H','No','Partly','Yes','Yes','Yes','As today'],['I','Yes (fill, 2 colours)','Partly','Yes','Yes, with more room','Yes','Segments share the row'],['I with counts','Yes','Partly','Yes','Yes','No','Segments share the row']];
 
 let week='Your screenshot';const sel={};
 const tone=w=>`var(--t-${TONE[w]||'stone'})`;
@@ -159,10 +172,16 @@ const KEY={
 function names(a){const u=[...new Set(a)];if(u.length<=3)return u.length>1?u.slice(0,-1).join(', ')+' and '+u.at(-1):u[0];return u.slice(0,2).join(', ')+' and '+(u.length-2)+' others'}
 function sentence(w){const all=w.flat(),o=all.filter(k=>k.dir==='out').map(k=>k.who),i=all.filter(k=>k.dir==='in').map(k=>k.who);if(!all.length)return'A quiet week.';let s='This week: ';if(o.length)s+='you called '+names(o)+'.';if(i.length){const t=names(i)+(new Set(i).size>1?' called you.':' called you.');s+=o.length?' '+t:t[0].toUpperCase()+t.slice(1)}return s}
 
+function rows(o,w){
+  const dmax=Math.max(...w.map(d=>d.reduce((a,k)=>a+k.min,0)),1);
+  return `<div class="rows">${w.map((d,i)=>`<button class="row" data-o="${o.id}" data-d="${i}" ${d.length?'':'disabled'} aria-pressed="${sel[o.id]===i}" aria-label="${DAYS[i]}, ${d.length?d.length+(d.length>1?' calls':' call'):'No calls'}"><span class="rl${i===6?' today':''}">${SHORT[i]}</span><span class="track">${d.map(k=>`<i style="flex:0 0 max(8px,calc(${(100*k.min/dmax).toFixed(1)}% - 3px));background:${dirC(k.dir)}"></i>`).join('')}</span></button>`).join('')}</div>`;
+}
+function counts(w){const a=w.flat(),o=a.filter(k=>k.dir==='out').length,n=a.length-o;return `<span class="key"><span><b class="pill" style="background:var(--out)">${o}</b>your calls</span><span><b class="pill" style="background:var(--in)">${n}</b>their calls</span></span>`}
 function card(o){
   const w=WEEKS[week],all=w.flat(),max=Math.max(...all.map(k=>k.min),1),dmax=Math.max(...w.map(d=>d.reduce((a,k)=>a+k.min,0)),1);
   let body;
   if(o.id==='F')body=`<div class="shead"><span class="see">See your week ›</span></div><div class="sent">${sentence(w)}</div>`;
+  else if(o.id==='I'||o.id==='J')body=`<div class="shead"><span class="see">See your week ›</span>${o.id==='J'?counts(w):`<span class="key">${KEY.E}</span>`}</div>${rows(o,w)}`;
   else if(o.id==='G')body=`<div class="shead"><span class="see">See your week ›</span></div>`;
   else body=`<div class="shead"><span class="see">See your week ›</span><span class="key">${KEY[o.id]}</span></div><div class="days">${w.map((d,i)=>`<button class="day" data-o="${o.id}" data-d="${i}" ${d.length?'':'disabled'} aria-pressed="${sel[o.id]===i}" aria-label="${DAYS[i]}, ${d.length?d.length+(d.length>1?' calls':' call'):'No calls'}"><span class="col">${d.length?R[o.id](d,max,dmax):(o.id==='A'?'<i class="base"></i>':'<i class="qd"></i>')}</span><span class="ltr${i===6?' today':''}">${LTR[i]}</span></button>`).join('')}</div>`;
   const s=sel[o.id],det=s!=null&&w[s]?.length?`<b>${DAYS[s]}:</b> `+w[s].map(k=>`${verb(k)}, ${k.min} min.`).join(' '):(o.id==='F'||o.id==='G'?'':'Tap a day with calls.');
@@ -183,7 +202,7 @@ const startTheme=root.dataset.theme==='light'?'Light':'Dark';root.dataset.theme=
 seg(document.getElementById('themes'),['Light','Dark'],startTheme,v=>{root.dataset.theme=v.toLowerCase()});
 const big=document.getElementById('big');
 big.onclick=()=>{const on=big.getAttribute('aria-pressed')!=='true';big.setAttribute('aria-pressed',on);root.style.setProperty('--ts',on?1.6:1)};
-grid.addEventListener('click',e=>{const b=e.target.closest('.day');if(!b||b.disabled)return;const o=b.dataset.o,d=+b.dataset.d;sel[o]=sel[o]===d?null:d;draw()});
+grid.addEventListener('click',e=>{const b=e.target.closest('.day,.row');if(!b||b.disabled)return;const o=b.dataset.o,d=+b.dataset.d;sel[o]=sel[o]===d?null:d;draw()});
 document.getElementById('cmp').innerHTML=CMP.map((r,i)=>`<tr>${r.map(x=>i?`<td>${x}</td>`:`<th>${x}</th>`).join('')}</tr>`).join('');
 draw();
 }

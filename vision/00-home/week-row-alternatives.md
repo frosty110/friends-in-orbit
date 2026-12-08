@@ -180,6 +180,28 @@ The least change. Keep the rim as the direction mark, and paint every fill the c
 
 ---
 
+## Option I. Days as rows (from the owner's sketch)
+
+Added 2026-12-08 from the owner's mock-up ("Summary counts + stacked bars per day"), which they liked. The chart turns on its side: seven rows, one per day, under Next up, with today the last row (the days roll, exactly as the app's strip does: the seven days ending today). Each call is a segment in its direction's colour, pink for you and teal for them, and its length is how long you talked.
+
+```
+Wed 2   ████████████████████
+Thu 3   ····················
+Fri 4   ████ ██████
+Sat 5   ····················
+Sun 6   ████████████████
+Mon 7   ██
+Today   ██████████
+```
+
+**For.** Length reads as time, the most natural mapping there is, and a row has about four times the room a 48dp column has, so a 5-minute call and a 40-minute one finally look different. Direction is the fill itself: no rim, no ring, no person tone. Each call keeps its own segment. Rows can carry a real label ("Wed 2", "Today") instead of an ambiguous letter.
+
+**Against.** Seven rows make the card about three times taller than today's strip. A row of about 24dp is under the 48dp tap floor (Design 3), so the rows cannot each be a target; the chart as a whole opens the Week screen or the day sheet. Direction still rests on colour, though the colour now fills a whole bar rather than a 3dp line, which is far easier to see.
+
+**As sketched, with two changes.** The sketch also put "4 your calls" and "5 their calls" in coloured boxes on the card face. Those are count badges (rules.md Design 9) and the scoreboard HOME-8's guard keeps off the card ("counts appear only inside the sheet the user opened on purpose"); the bars already show the balance. And it set Next up and the chart side by side, which leaves the chart about 170dp on a 360dp phone and breaks at large text, so here the rows run full width under Next up. The prototype draws both, with and without the counts.
+
+**Cost.** Medium. A new row layout replaces `DayColumn` and `rhythmBars`' column fitting (a row of segments needs only a least width); `directionMark` leaves the strip; TalkBack keeps one node per day, now a row.
+
 ## Side by side
 
 | | Direction without the key | CVD and greyscale safe | Equal weight both ways | Keeps duration | No count on card | Busy days | Cost |
@@ -193,8 +215,11 @@ The least change. Keep the rim as the direction mark, and paint every fill the c
 | F. Sentence | Yes | Yes | Yes | No | "2 others" | Wraps | Small |
 | G. Off the card | n/a | n/a | n/a | n/a | Yes | n/a | Smallest |
 | H. Neutral fill | No | Partly | Yes | Yes | Yes | As today | Small |
+| I. Days as rows | Yes (fill) | Partly | Yes | **Yes, 4x the room** | Yes, without the counts | Segments share a row | Medium |
 
 ## Recommendation
+
+**Update, 2026-12-08: the owner prefers I, days as rows, and it is the lead option now, without the counts.** It keeps what A was recommended for (direction readable at a glance, both directions drawn alike) and adds the room to show length properly. What follows is the reasoning before I was drawn, kept as the record.
 
 **Prototype A, with H as the fallback.**
 
@@ -202,7 +227,7 @@ A is the only option that answers both questions the row exists for, presence an
 
 D is the most tempting and the one to resist on the card: it answers "who" on the surface, but busy days force either a count or a crop, and the day sheet already answers "who" one tap away.
 
-**Prototype.** All eight options and today's row are drawn side by side from one shared week in [`week-row-prototype/index.html`](./week-row-prototype/index.html) (open it in a browser): switch between the screenshot's week, a busy week, an all-one-way week and a quiet week, light or dark, and large text, and tap a day to see its calls. Published for review as "Orbit week row alternatives" (https://claude.ai/artifact/Dg5DHbHVuqUYnhSbxbPDsw), owner only until shared; the repo file is the source, so republish it when the file changes. Only after a pick does anything move into `features/home/README.md`.
+**Prototype.** All the options and today's row are drawn side by side from one shared week in [`week-row-prototype/index.html`](./week-row-prototype/index.html) (open it in a browser): switch between the screenshot's week, a busy week, an all-one-way week and a quiet week, light or dark, and large text, and tap a day to see its calls. Published for review as "Orbit week row alternatives" (https://claude.ai/artifact/Dg5DHbHVuqUYnhSbxbPDsw), owner only until shared; the repo file is the source, so republish it when the file changes. Only after a pick does anything move into `features/home/README.md`.
 
 ## Questions for the owner
 
