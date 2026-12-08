@@ -14,6 +14,7 @@ sessions. Read it first; it is short on purpose.
 | How do I make a change here? | [`features/_foundations/development-cycle.md`](features/_foundations/development-cycle.md) |
 | How do I word user-facing text? | [`features/_foundations/voice.md`](features/_foundations/voice.md) |
 | Where do design decisions live? | [`DESIGN.md`](DESIGN.md) |
+| What does this screen look like, and what is left to design? | [`vision/boards/`](vision/boards/README.md) |
 | What prototypes and published artifacts exist? | [`ARTIFACTS.md`](ARTIFACTS.md) |
 | Why is it built this way? | [`features/_foundations/ADRs/`](features/_foundations/ADRs/) |
 

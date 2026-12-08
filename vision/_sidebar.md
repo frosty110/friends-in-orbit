@@ -2,6 +2,7 @@
 
 - [Overview](README.md)
 - [Flows: clickable prototype](flows/flows.md)
+- [Design boards: one per screen](boards/README.md)
 - [UX rubric: what world class means](ux-rubric.md)
 
 - **The core loop**
