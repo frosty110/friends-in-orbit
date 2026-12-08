@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit week row alternatives</title>
+<meta name="claude:search" content="A design prototype comparing eight alternate designs for the weekly call chart on a mobile app's home card, beside the current design. Each option draws the same week of calls as a small seven-day strip, with its idea, pros and cons. Switch light or dark, large text, and sample weeks, and tap a day to see its calls. Similar to a design review board or component variant gallery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet design review board, Orbit's own calm voice.
+   IDEA: a pin-up wall of the same card cut-out, eight ways.
+   PICTURE: each option is the real card's lower half, drawn from one shared week.
+   COLOUR and TYPE: Orbit's tokens (vision/_prototype/theme.css, inlined), Inter.
+   LAYOUT: controls, then a grid of option cards, then the comparison. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#FAF6F0,#1F1C1A);--bg2:light-dark(#F2ECE2,#25211F);--surface:light-dark(#FFFFFF,#2B2724);
+  --fg:light-dark(#211E1C,#F0EBE4);--soft:light-dark(#3A3531,#DDD5CC);--muted:light-dark(#6B6560,#C9C2B9);--subtle:light-dark(#716A63,#9D978F);
+  --line:light-dark(#E5DDD1,#3D3631);
+  --band:light-dark(#EDD6CE,#4A2D24);--bandfg:light-dark(#9B4A32,#EDC3B4);--wash:light-dark(#F7EDE7,#382722);
+  --out:light-dark(#BE185D,#EC4899);--in:light-dark(#0D9488,#5EEAD4);--ring:#141210;
+  --neutral:light-dark(#9A928B,#9A928B);--ink2:light-dark(#5C554E,#CFC7BD);
+  --t-terracotta:light-dark(#C8654A,#D87560);--t-sage:#87A383;--t-olive:#B49A3A;--t-slate:light-dark(#6B7570,#8A938E);--t-stone:#9A928B;
+  --ts:1;
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lede{color:var(--muted);max-width:68ch;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:22px}
+.seg{display:flex;gap:4px;background:var(--bg2);padding:3px;border-radius:999px;flex-wrap:wrap}
+.seg button,.tog{border:0;font:inherit;font-size:14px;font-weight:500;min-height:40px;padding:0 14px;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.tog{border:1px solid var(--line);background:var(--surface)}
+.tog[aria-pressed=true]{color:var(--fg);border-color:var(--fg)}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.lab{font-size:13px;color:var(--subtle)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,372px),1fr));gap:20px}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.opt.rec{border-color:var(--fg)}
+.opt h2{font-size:18px;margin:0;line-height:1.3}
+.opt h2 small{display:block;font-size:13px;font-weight:500;color:var(--subtle);margin-top:2px}
+.opt p{margin:0;font-size:15px;color:var(--soft)}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+.pc b{display:block;font-size:13px;color:var(--subtle);font-weight:600}
+.pc ul{margin:2px 0 0;padding-left:18px;color:var(--soft)}
+/* the card cut-out */
+.card{border-radius:16px;overflow:hidden;background:var(--wash);max-width:360px;width:100%;align-self:center}
+.cband{background:var(--band);color:var(--bandfg);display:flex;justify-content:space-between;padding:8px 14px;font-size:calc(15px*var(--ts));font-weight:600}
+.cband span:last-child{font-weight:400}
+.next{display:flex;gap:12px;align-items:center;padding:12px 14px 4px}
+.av{width:40px;height:40px;border-radius:50%;background:light-dark(#D8E3D6,#344035);color:light-dark(#4F6A4B,#C6D8C2);display:grid;place-items:center;font-weight:600;font-size:15px;flex:none}
+.next .n1{font-size:calc(12px*var(--ts));color:var(--subtle)}.next .n2{font-weight:600;font-size:calc(16px*var(--ts));line-height:1.2}.next .n3{font-size:calc(14px*var(--ts));color:var(--muted)}
+.strip{padding:4px 12px 12px}
+.shead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;min-height:48px;padding:0 2px}
+.see{font-size:calc(15px*var(--ts));color:var(--soft);font-weight:500;white-space:nowrap}
+.key{display:flex;gap:10px;align-items:center;font-size:calc(13px*var(--ts));color:var(--muted)}
+.key i{display:inline-block;vertical-align:middle;margin-right:4px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.day{border:0;background:none;padding:0;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:48px;cursor:pointer;border-radius:10px}
+.day[disabled]{cursor:default}
+.day[aria-pressed=true]{background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.06))}
+.col{height:48px;width:100%;position:relative}
+.ltr{font-size:calc(12px*var(--ts));color:var(--subtle);line-height:1;padding-bottom:4px}
+.ltr.today{color:var(--fg);font-weight:600}
+.qd{position:absolute;left:50%;bottom:20px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--line)}
+.mk{position:absolute;left:50%;transform:translateX(-50%)}
+.sent{padding:4px 14px 14px;font-size:calc(15px*var(--ts));color:var(--soft)}
+.detail{font-size:14px;color:var(--muted);min-height:21px}
+.base{position:absolute;left:0;right:0;top:24px;height:1px;background:var(--line)}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{font-weight:600;color:var(--subtle);font-size:13px}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--subtle);margin-top:14px}
+@media(max-width:600px){.pc{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.mk{transition:height .25s cubic-bezier(.22,1,.36,1),top .25s}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>The week row, eight ways</h1>
+  <p class="lede">Every card below draws the same week. The first is the row as it ships. Options A to H are from <code>week-row-alternatives.md</code>. Tap a day on any card to see its calls, and try a different week, dark mode or large text.</p>
+  <div class="bar">
+    <span class="lab">Week</span>
+    <div class="seg" id="weeks"></div>
+    <span class="lab">Theme</span>
+    <div class="seg" id="themes"></div>
+    <button class="tog" id="big" aria-pressed="false">Large text</button>
+  </div>
+</section>
+<section class="band" style="padding-top:0"><div class="grid" id="grid"></div>
+<p class="note">Sample people and calls, for comparing the designs only. Heights follow the app's rule: the longest call of the week stands 38.4dp, nothing under 14dp (smaller where an option says so).</p></section>
+<section class="band" style="padding-top:0">
+  <h2 style="font-size:22px;margin:0 0 12px">Side by side</h2>
+  <div class="scroll"><table class="tbl" id="cmp"></table></div>
+</section>
+<script>
+{
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const LTR=['M','T','W','T','F','S','S'];
+const TONE={Kai:'terracotta',Sam:'slate',Mara:'olive',Ana:'stone',Jo:'sage',Lee:'olive',Ravi:'sage'};
+const c=(who,dir,min)=>({who,dir,min});
+const WEEKS={
+  'Your screenshot':[[c('Kai','out',40)],[],[c('Sam','in',8),c('Mara','out',10)],[],[c('Ana','in',35)],[c('Jo','out',5)],[c('Kai','in',22)]],
+  'Busy days':[[c('Kai','out',12)],[c('Sam','in',45),c('Mara','out',4),c('Jo','in',6)],[],[c('Ana','out',20),c('Lee','in',9),c('Ravi','out',3),c('Kai','in',15)],[],[c('Jo','in',60)],[c('Sam','out',7),c('Ana','in',11)]],
+  'All one way':[[c('Kai','out',25)],[c('Sam','out',9)],[],[c('Mara','out',14)],[c('Ana','out',30)],[],[c('Jo','out',6)]],
+  'Quiet week':[[],[],[c('Kai','in',18)],[],[],[],[]]
+};
+const OPTS=[
+ {id:'now',name:'Today',sub:'As it ships',idea:'One bar per call. Height is how long, fill is the person, a pink or teal rim is who called.',pro:['Shows who, which way and how long','Already built and tested'],con:['Person colour cannot be decoded on the card','Direction is hue on a 3dp line; needs the key']},
+ {id:'A',name:'A. Above and below the line',sub:'Recommended to try first',rec:1,idea:'Your calls rise above a baseline, theirs hang below. Colour repeats what position says.',pro:['Direction reads from shape, no key needed','Symmetric by construction; survives greyscale'],con:['"Below the line" can read as a shortfall','Half the height per side on busy days']},
+ {id:'B',name:'B. Filled for you, outlined for them',sub:'Shape instead of hue',idea:'Same bars, one neutral tone. A call you made is solid; a call they made is an outline.',pro:['Works in greyscale and every CVD','No new colours, smallest code change'],con:['Solid outweighs hollow: "you" looks bigger','A short hollow bar can look empty']},
+ {id:'C',name:'C. One dot per call',sub:'Presence only',idea:'A dot per call, stacked up the day. Filled is you, a ring is them. Length is dropped.',pro:['Quietest, fits busy days easily','Purest "presence over metrics"'],con:['Loses how long you talked','Stacked dots drift towards a tally']},
+ {id:'D',name:'D. Faces, not colours',sub:'Who, on the card',idea:'Each call is a small avatar wearing the direction rim, as in the day sheet.',pro:['Answers who without a tap','Warmest; matches the day sheet'],con:['Two fit a day; a third needs a count or a crop','Under the curtain every face is "S"']},
+ {id:'E',name:'E. One split bar per day',sub:'Total talk, split by direction',idea:'One bar per day, as tall as the day\'s talk time, split into your part and theirs.',pro:['Busy days are never a layout problem','Deletes the fitting code'],con:['A split is one step from a ratio','Loses the per-call grain']},
+ {id:'F',name:'F. A sentence',sub:'Words instead of a chart',idea:'One line in the card\'s voice saying who called whom this week.',pro:['Nothing to decode, reads under the curtain','Context, not logistics'],con:['Loses when; slower than a glance','Wraps at large text; "2 others" is a count']},
+ {id:'G',name:'G. Off the card',sub:'Link only',idea:'The card keeps "See your week" and the Week screen carries the chart.',pro:['Home stays a launchpad, not a dashboard','Shorter cards, every encoding problem gone'],con:['The reciprocity nudge needs a tap, so it goes unseen','Undoes HOME-7 and HOME-8']},
+ {id:'H',name:'H. Neutral fill',sub:'Today, minus the person colour',idea:'Today\'s bar and rim, with one neutral fill and no black ring.',pro:['Removes the channel that says nothing','Lowest risk; everything else unchanged'],con:['Direction still rests on hue alone','Still needs the key']}
+];
+const CMP=[['','Direction without the key','CVD and greyscale','Equal weight both ways','Keeps length','No count on card','Busy days'],
+ ['Today','No','Partly','Yes','Yes','Yes','Fitted, thins the mark'],['A','Yes','Yes','Yes','Yes','Yes','Half room per side'],['B','Mostly','Yes','No','Yes','Yes','As today'],['C','Mostly','Yes','No','No','Drifts to a tally','Easy'],['D','Yes','Partly','Yes','No','Needs "+1"','Two per day'],['E','No','Partly','Yes','Yes','Yes','Solved'],['F','Yes','Yes','Yes','No','"2 others"','Wraps'],['G','n/a','n/a','n/a','n/a','Yes','n/a'],['H','No','Partly','Yes','Yes','Yes','As today']];
+
+let week='Your screenshot';const sel={};
+const tone=w=>`var(--t-${TONE[w]||'stone'})`;
+const dirC=d=>d==='out'?'var(--out)':'var(--in)';
+const verb=k=>k.dir==='out'?`You called ${k.who}`:`${k.who} called you`;
+
+function heights(calls,max,area,floor,top){ // the app's rule, then fit to the column
+  let h=calls.map(k=>Math.max(floor,top*k.min/max));
+  const gaps=3*(calls.length-1),room=area-gaps,sum=h.reduce((a,b)=>a+b,0);
+  if(sum>room){const f=Math.min(floor,room/calls.length);const extra=h.map(x=>x-f),es=extra.reduce((a,b)=>a+b,0)||1;h=extra.map(e=>f+e*(room-f*calls.length)/es)}
+  return h;
+}
+function stack(calls,hs,fn){let y=48,out='';calls.forEach((k,i)=>{y-=hs[i];out+=fn(k,hs[i],y);y-=3});return out}
+
+const R={
+ now(calls,max){const hs=heights(calls,max,48,14,38.4);return stack(calls,hs,(k,h,y)=>`<i class="mk" style="top:${y}px;height:${h}px;width:26px;border-radius:6px;background:${tone(k.who)};border:3px solid ${dirC(k.dir)};box-shadow:inset 0 0 0 1.5px var(--ring)"></i>`)},
+ H(calls,max){const hs=heights(calls,max,48,14,38.4);return stack(calls,hs,(k,h,y)=>`<i class="mk" style="top:${y}px;height:${h}px;width:26px;border-radius:6px;background:var(--wash);border:3px solid ${dirC(k.dir)};box-shadow:inset 0 0 0 40px color-mix(in srgb,var(--neutral) 55%,transparent)"></i>`)},
+ B(calls,max){const hs=heights(calls,max,48,12,38.4);return stack(calls,hs,(k,h,y)=>`<i class="mk" style="top:${y}px;height:${h}px;width:22px;border-radius:6px;${k.dir==='out'?'background:var(--ink2)':'border:2px solid var(--ink2)'}"></i>`)},
+ A(calls,max){let s='<i class="base"></i>';for(const d of ['out','in']){const cs=calls.filter(k=>k.dir===d);if(!cs.length)continue;const hs=heights(cs,max,22,5,20);let y=d==='out'?23:25;cs.forEach((k,i)=>{const h=hs[i];if(d==='out'){y-=h;s+=`<i class="mk" style="top:${y}px;height:${h}px;width:22px;border-radius:5px 5px 2px 2px;background:var(--out)"></i>`;y-=2}else{s+=`<i class="mk" style="top:${y}px;height:${h}px;width:22px;border-radius:2px 2px 5px 5px;background:var(--in)"></i>`;y+=h+2}})}return s},
+ C(calls){let y=42,s='';calls.forEach(k=>{s+=`<i class="mk" style="top:${y}px;width:9px;height:9px;border-radius:50%;${k.dir==='out'?'background:var(--ink2)':'border:2px solid var(--ink2)'}"></i>`;y-=12});return s},
+ D(calls){const n=calls.length,step=n>2?Math.max(8,26/(n-1)):23;let s='';calls.forEach((k,i)=>{s+=`<i class="mk" style="top:${48-22-i*step}px;width:22px;height:22px;border-radius:50%;background:${tone(k.who)};border:2px solid ${dirC(k.dir)};box-shadow:inset 0 0 0 1px var(--ring);display:grid;place-items:center;font:600 10px/1 Inter,sans-serif;font-style:normal;color:#fff;z-index:${10-i}">${k.who[0]}</i>`});return s},
+ E(calls,max,dmax){const tot=calls.reduce((a,k)=>a+k.min,0),H=Math.max(10,44*tot/dmax),o=calls.filter(k=>k.dir==='out').reduce((a,k)=>a+k.min,0),ho=H*o/tot,hi=H-ho;let s='';if(ho)s+=`<i class="mk" style="top:${48-ho}px;height:${ho}px;width:22px;border-radius:${hi?'2px 2px':'6px 6px'} 6px 6px;background:var(--out)"></i>`;if(hi)s+=`<i class="mk" style="top:${48-H-(ho?2:0)}px;height:${hi}px;width:22px;border-radius:6px 6px ${ho?'2px 2px':'6px 6px'};background:var(--in)"></i>`;return s}
+};
+const KEY={
+ now:`<span><i style="width:14px;height:12px;border:3px solid var(--out);border-radius:4px;background:var(--neutral);box-shadow:inset 0 0 0 1.5px var(--ring)"></i>You</span><span><i style="width:14px;height:12px;border:3px solid var(--in);border-radius:4px;background:var(--neutral);box-shadow:inset 0 0 0 1.5px var(--ring)"></i>Them</span>`,
+ A:`<span><i style="width:12px;height:8px;border-radius:3px 3px 1px 1px;background:var(--out)"></i>You, above</span><span><i style="width:12px;height:8px;border-radius:1px 1px 3px 3px;background:var(--in)"></i>Them, below</span>`,
+ B:`<span><i style="width:12px;height:12px;border-radius:3px;background:var(--ink2)"></i>You</span><span><i style="width:12px;height:12px;border-radius:3px;border:2px solid var(--ink2)"></i>Them</span>`,
+ C:`<span><i style="width:9px;height:9px;border-radius:50%;background:var(--ink2)"></i>You</span><span><i style="width:9px;height:9px;border-radius:50%;border:2px solid var(--ink2)"></i>Them</span>`,
+ D:`<span><i style="width:14px;height:14px;border-radius:50%;border:2px solid var(--out);background:var(--neutral)"></i>You</span><span><i style="width:14px;height:14px;border-radius:50%;border:2px solid var(--in);background:var(--neutral)"></i>Them</span>`,
+ E:`<span><i style="width:12px;height:10px;border-radius:3px;background:var(--out)"></i>You</span><span><i style="width:12px;height:10px;border-radius:3px;background:var(--in)"></i>Them</span>`,
+ H:`<span><i style="width:14px;height:12px;border:3px solid var(--out);border-radius:4px;background:color-mix(in srgb,var(--neutral) 55%,var(--wash))"></i>You</span><span><i style="width:14px;height:12px;border:3px solid var(--in);border-radius:4px;background:color-mix(in srgb,var(--neutral) 55%,var(--wash))"></i>Them</span>`,
+ F:'',G:''
+};
+function names(a){const u=[...new Set(a)];if(u.length<=3)return u.length>1?u.slice(0,-1).join(', ')+' and '+u.at(-1):u[0];return u.slice(0,2).join(', ')+' and '+(u.length-2)+' others'}
+function sentence(w){const all=w.flat(),o=all.filter(k=>k.dir==='out').map(k=>k.who),i=all.filter(k=>k.dir==='in').map(k=>k.who);if(!all.length)return'A quiet week.';let s='This week: ';if(o.length)s+='you called '+names(o)+'.';if(i.length){const t=names(i)+(new Set(i).size>1?' called you.':' called you.');s+=o.length?' '+t:t[0].toUpperCase()+t.slice(1)}return s}
+
+function card(o){
+  const w=WEEKS[week],all=w.flat(),max=Math.max(...all.map(k=>k.min),1),dmax=Math.max(...w.map(d=>d.reduce((a,k)=>a+k.min,0)),1);
+  let body;
+  if(o.id==='F')body=`<div class="shead"><span class="see">See your week ›</span></div><div class="sent">${sentence(w)}</div>`;
+  else if(o.id==='G')body=`<div class="shead"><span class="see">See your week ›</span></div>`;
+  else body=`<div class="shead"><span class="see">See your week ›</span><span class="key">${KEY[o.id]}</span></div><div class="days">${w.map((d,i)=>`<button class="day" data-o="${o.id}" data-d="${i}" ${d.length?'':'disabled'} aria-pressed="${sel[o.id]===i}" aria-label="${DAYS[i]}, ${d.length?d.length+(d.length>1?' calls':' call'):'No calls'}"><span class="col">${d.length?R[o.id](d,max,dmax):(o.id==='A'?'<i class="base"></i>':'<i class="qd"></i>')}</span><span class="ltr${i===6?' today':''}">${LTR[i]}</span></button>`).join('')}</div>`;
+  const s=sel[o.id],det=s!=null&&w[s]?.length?`<b>${DAYS[s]}:</b> `+w[s].map(k=>`${verb(k)}, ${k.min} min.`).join(' '):(o.id==='F'||o.id==='G'?'':'Tap a day with calls.');
+  return `<article class="opt${o.rec?' rec':''}"><h2>${o.name}<small>${o.sub}</small></h2>
+  <div class="card"><div class="cband"><span>Inner orbit</span><span>12 people</span></div>
+  <div class="next"><div class="av">KN</div><div><div class="n1">Next up</div><div class="n2">Kai</div><div class="n3">Spoke 3 weeks ago</div></div></div>
+  <div class="strip">${body}</div></div>
+  <div class="detail">${det}</div>
+  <p>${o.idea}</p>
+  <div class="pc"><div><b>For</b><ul>${o.pro.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><b>Against</b><ul>${o.con.map(x=>`<li>${x}</li>`).join('')}</ul></div></div></article>`;
+}
+const grid=document.getElementById('grid');
+function draw(){grid.innerHTML=OPTS.map(card).join('')}
+function seg(el,items,cur,on){el.innerHTML=items.map(x=>`<button aria-pressed="${x===cur}">${x}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(!b)return;[...el.children].forEach(c=>c.setAttribute('aria-pressed',c===b));on(b.textContent)}}
+seg(document.getElementById('weeks'),Object.keys(WEEKS),week,v=>{week=v;for(const k in sel)delete sel[k];draw()});
+const root=document.documentElement;
+const startTheme=root.dataset.theme==='light'?'Light':'Dark';root.dataset.theme=startTheme.toLowerCase();
+seg(document.getElementById('themes'),['Light','Dark'],startTheme,v=>{root.dataset.theme=v.toLowerCase()});
+const big=document.getElementById('big');
+big.onclick=()=>{const on=big.getAttribute('aria-pressed')!=='true';big.setAttribute('aria-pressed',on);root.style.setProperty('--ts',on?1.6:1)};
+grid.addEventListener('click',e=>{const b=e.target.closest('.day');if(!b||b.disabled)return;const o=b.dataset.o,d=+b.dataset.d;sel[o]=sel[o]===d?null:d;draw()});
+document.getElementById('cmp').innerHTML=CMP.map((r,i)=>`<tr>${r.map(x=>i?`<td>${x}</td>`:`<th>${x}</th>`).join('')}</tr>`).join('');
+draw();
+}
+</script>
+</body>
+</html>

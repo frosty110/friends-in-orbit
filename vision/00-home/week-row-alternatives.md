@@ -202,7 +202,7 @@ A is the only option that answers both questions the row exists for, presence an
 
 D is the most tempting and the one to resist on the card: it answers "who" on the surface, but busy days force either a count or a crop, and the day sheet already answers "who" one tap away.
 
-**Next step if A goes ahead:** add A and H as toggles to the Home prototype ([`prototype/index.html`](./prototype/index.html)), render both against the screenshot's week (one long call Monday, two mixed Wednesday, one each Friday to Sunday) in light, dark and at 200% text, and bring them to the owner side by side. Only after a pick does anything move into `features/home/README.md`.
+**Prototype.** All eight options and today's row are drawn side by side from one shared week in [`week-row-prototype/index.html`](./week-row-prototype/index.html) (open it in a browser): switch between the screenshot's week, a busy week, an all-one-way week and a quiet week, light or dark, and large text, and tap a day to see its calls. Published for review as "Orbit week row alternatives" (https://claude.ai/artifact/Dg5DHbHVuqUYnhSbxbPDsw), owner only until shared; the repo file is the source, so republish it when the file changes. Only after a pick does anything move into `features/home/README.md`.
 
 ## Questions for the owner
 
