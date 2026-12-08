@@ -52,7 +52,7 @@ with use; M is real but narrower; L is tidy-up.
 | Q2 | Architecture | Home's enrichment is the N-flow `combine` that ADR 0006 Rule 2 forbids; the ADR's grep gate misses it | M | S | Do first | Confirmed |
 | Q3 | Code quality | Seven files over 1,200 lines carry most of the UI | M | M | Later (opportunistic) | Confirmed |
 | Q4 | Code quality | `GlobalSearchViewModel` lives inside `GlobalSearchScreen.kt` | L | S | Fill in | Confirmed |
-| Q5 | Testing | The CI coverage floor covers `domain` only; the feeds in `data/feed` and the ViewModels have none | M | M | Plan | Confirmed |
+| Q5 | Testing | Per-layer coverage targets are reported but only the `domain` floor fails CI | L | S | Fill in | Confirmed |
 | Q6 | Toolchain | AGP 8.7.2 and Compose BOM 2025.03.00 are over a year and a half old | M | M | Plan | Confirmed (versions) |
 | U1 | UX flow | First run is seven screens before Home, with a blocking sync in the middle (F1) | H | M | Do first | Confirmed |
 | U2 | UX flow | A nudge offers only Call; there is no way to say "not today" from the shade (F9) | H | M | Plan (owner's call) | Confirmed |
@@ -274,13 +274,15 @@ feature, not as a standalone refactor. **Impact M, effort M, opportunistic.**
 `GlobalSearchViewModel` is declared in `GlobalSearchScreen.kt`; every other screen has
 its own `…ViewModel.kt`. Move it when P7 is done. **Impact L, effort S.**
 
-### Q5. Coverage stops at the domain layer
+### Q5. Only the domain coverage floor fails CI
 
-CI enforces 90% on `domain` (`scripts/coverage-summary.py --min-domain 90`). The feeds in
-`data/feed` hold the caching and failure logic that ADR 0006 depends on, and the
-ViewModels hold every screen's state contract (ARCH-02), with no floor. There are 109
-test files under `ui/`, so the tests exist; a floor (even a ratchet that may only rise)
-would keep them from eroding. **Impact M, effort M.**
+CI's coverage comment reports a target for every layer (`ui` 55%, `data` 30%, `widget`
+60% and so on), but only `domain` is enforced (`scripts/coverage-summary.py
+--min-domain 90`). On this PR every layer meets its target (`ui` 81.9%, `data` 42.7%,
+`widget` 62.0%), so nothing is wrong today. Enforcing the targets that are already
+written down, `widget` and `data` first since they sit closest to theirs, would keep
+them from eroding quietly. The feeds in `data/feed` hold the caching logic ADR 0006
+depends on, so they are the part of `data` most worth a floor. **Impact L, effort S.**
 
 ### Q6. The toolchain is aging
 
