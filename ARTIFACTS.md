@@ -16,15 +16,19 @@ There is exactly one, and it mirrors one file.
 |---|---|---|---|
 | Orbit Flow Prototype | https://claude.ai/artifact/XVatbjrA7kJ2VzvvwkWimp | [`vision/flows/prototype/index.html`](vision/flows/prototype/index.html) | The owner only, until shared |
 
-Its state on 2026-12-08: in step with `main` at `f23c0fa`. The copy had been
-published on 2026-11-10, a day before PR #19 changed the Home screen widgets
-screen's (S51) drift note for per-widget settings; that one line was synced on
-2026-12-08. Notes left on the published page are saved to the page, not to the
-repo. How to read it and the screen IDs: [`vision/flows/flows.md`](vision/flows/flows.md).
+Its state on 2026-12-08: in step with this branch. It draws Home's new week row
+(HOME-15: seven day rows, today last, a segment per call), the alternative design
+built in PR #21, which was still open when this was published (version
+`1796752941-0efb`). Earlier the same day one line had lagged `main` (S51's drift
+note from PR #19) and was synced. Notes left on the published page are saved to
+the page, not to the repo. How to read it and the screen IDs:
+[`vision/flows/flows.md`](vision/flows/flows.md).
 
-**When you change the prototype file, republish it in the same piece of work**
-and update the date above. A copy that lags the repo shows the owner a screen
-the app no longer has.
+**Standing rule (the owner, 2026-12-08: "Keep this up to date"):** when a
+screen's design changes in the app, Home first among them, redraw that screen in
+the flows prototype in the same piece of work, republish the artifact, and update
+the date above. A copy that lags the repo shows the owner a screen the app no
+longer has.
 
 ## In the repo
 
@@ -43,6 +47,7 @@ needs a build step.
 |---|---|---|
 | Vision site (docsify, renders the `vision/` Markdown) | [`vision/index.html`](vision/index.html) | `vision/**/*.md` |
 | Per-screen renders of the shipped app (`actual-*.png`) | `vision/<NN-page>/` | JVM preview gallery (`PreviewGalleryTest`); see [`vision/README.md`](vision/README.md), Provenance |
+| Home week row alternatives, options A to I (PR #21, not yet on `main`) | `vision/00-home/week-row-prototype/index.html`, `vision/00-home/week-row-alternatives.md` | Option I is what HOME-15 built |
 | Home redesign prototype and its shots (`design-*.png`) | [`vision/00-home/prototype/index.html`](vision/00-home/prototype/index.html) | Graduated from sketch 001 below |
 | Before and after pairs from the UX pass | [`vision/before-after/`](vision/before-after/README.md) | JVM gallery renders at `df3b41b` and `2cf083b` |
 
