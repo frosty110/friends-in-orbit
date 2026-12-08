@@ -90,8 +90,8 @@ If the lists cannot be read, Home says "Orbit couldn't load your lists", that no
 
 ---
 
-### The week row: alternate designs · **Exploring, opened 2026-12-08**
-The rhythm strip (`HOME-7`, `HOME-8`) carries three channels on a 26dp bar: height for duration, fill for the person, rim for direction. The owner asked for alternatives. Nine options (I drawn from the owner's own sketch), each judged against what the row has to say (presence, then direction) and HOME-7's guards, are in [`week-row-alternatives.md`](./week-row-alternatives.md). The owner leans towards I, days as rows, without the count boxes; nothing is built yet. Prototype: [`week-row-prototype/`](./week-row-prototype/index.html).
+### The week row: alternate designs · **Decided 2026-12-08: option I, days as rows (`HOME-15`)**
+The rhythm strip (`HOME-7`, `HOME-8`) carries three channels on a 26dp bar: height for duration, fill for the person, rim for direction. The owner asked for alternatives. Nine options (I drawn from the owner's own sketch), each judged against what the row has to say (presence, then direction) and HOME-7's guards, are in [`week-row-alternatives.md`](./week-row-alternatives.md). The owner chose I, days as rows, without the count boxes; it is specified as HOME-15 in `features/home/README.md`. Prototype: [`week-row-prototype/`](./week-row-prototype/index.html).
 
 ## Cut
 

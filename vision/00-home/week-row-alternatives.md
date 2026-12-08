@@ -1,6 +1,6 @@
 # Home: alternate designs for the week row
 
-> **Status:** exploration, nothing decided. Opened 2026-12-08 at the owner's ask ("come up with alternate designs for this row").
+> **Status:** decided 2026-12-08: option I, days as rows, without the counts, specified as HOME-15 in [`features/home/README.md`](../../features/home/README.md). Opened 2026-12-08 at the owner's ask ("come up with alternate designs for this row").
 > **The row:** the 7-day rhythm strip under each Home list card, headed "See your week" with the "You" / "Them" key (HOME-7, HOME-8, HOME-13 in [`features/home/README.md`](../../features/home/README.md)).
 > **Parent:** [`00-home.md`](./00-home.md). Nothing here is a requirement; an option that is chosen graduates into the feature spec under its existing HOME IDs.
 
@@ -219,7 +219,7 @@ Today   ██████████
 
 ## Recommendation
 
-**Update, 2026-12-08: the owner prefers I, days as rows, and it is the lead option now, without the counts.** It keeps what A was recommended for (direction readable at a glance, both directions drawn alike) and adds the room to show length properly. What follows is the reasoning before I was drawn, kept as the record.
+**Update, 2026-12-08: the owner chose I, days as rows, without the counts (HOME-15).** It keeps what A was recommended for (direction readable at a glance, both directions drawn alike) and adds the room to show length properly. What follows is the reasoning before I was drawn, kept as the record.
 
 **Prototype A, with H as the fallback.**
 

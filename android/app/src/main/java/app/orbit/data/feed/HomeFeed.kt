@@ -202,8 +202,9 @@ open class HomeFeed @Inject constructor(
         combine(
             surfaceNext(listId),
             callEventRepo.observeRecentForListContacts(listId),
-            // HOME-8 — the rhythm strip taps through to "who did I talk to that
-            // day", so each bar needs a name and a face, not just a contactId.
+            // HOME-8 — the day sheet answers "who did I talk to that day" (from
+            // the Week screen since HOME-15), and TalkBack names each call, so
+            // each needs a name and a face, not just a contactId.
             // Room shares the underlying query with SurfaceNextUseCase's own
             // member read, so this is not an extra round trip per list.
             contactRepo.observeForListMembers(listId),

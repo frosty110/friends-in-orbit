@@ -331,19 +331,14 @@ private fun OrbitNavGraph(
                 // Long-press quick-actions: navigation legs (add people, list settings).
                 onAddPeopleToList = { listId -> nav.navigate(Routes.pickContacts(listId)) },
                 onOpenListSettings = { listId -> nav.navigate(Routes.listConfig(listId)) },
-                // HOME-8: a row on the rhythm day sheet opens the person at the
-                // top (no note focus: "who was that", not a post-call prompt).
-                onOpenContactWithFocus = { id, focus ->
-                    nav.navigate(Routes.contactWithFocus(id, focus))
-                },
                 // HOME-14 / NOTE-04: "Add a note" on a call waiting for one
                 // opens the page for writing about that call. A tap, so it
                 // opens even a page the user has left (PostCallNotePages).
                 onOpenPostCallNote = { contactId, callEventId ->
                     notePages.open(nav, Routes.postCallNote(contactId, callEventId))
                 },
-                // HOME-13: the strip's "See your week" and the day sheet's
-                // "See the whole week".
+                // HOME-13: the strip's "See your week", and a tap on its rows
+                // (HOME-15).
                 onOpenWeek = { listId -> nav.navigate(Routes.week(listId)) }
             )
         }

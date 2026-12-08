@@ -11,7 +11,7 @@
 ## Reached from
 
 - Home: "See your week" on a list card's rhythm strip, the strip's header line
-- Home: "See the whole week" at the foot of a strip's day sheet; every day the strip shows is in this week, so it opens there
+- Home: a tap on a list card's rhythm strip rows (HOME-15, 2026-12-08); every day the strip shows is in this week, so it opens there. Until then Home also reached it through "See the whole week" at the foot of a strip's day sheet
 
 ## What the user sees
 

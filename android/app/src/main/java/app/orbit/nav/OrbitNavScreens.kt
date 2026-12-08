@@ -53,7 +53,6 @@ interface OrbitNavScreens {
         onCreateList: () -> Unit,
         onAddPeopleToList: (listId: String) -> Unit,
         onOpenListSettings: (listId: String) -> Unit,
-        onOpenContactWithFocus: (contactId: String, focusNote: Boolean) -> Unit,
         onOpenPostCallNote: (contactId: String, callEventId: Long) -> Unit,
         onOpenWeek: (listId: String) -> Unit,
     )
@@ -239,7 +238,6 @@ interface OrbitNavScreens {
             onCreateList: () -> Unit,
             onAddPeopleToList: (listId: String) -> Unit,
             onOpenListSettings: (listId: String) -> Unit,
-            onOpenContactWithFocus: (contactId: String, focusNote: Boolean) -> Unit,
             onOpenPostCallNote: (contactId: String, callEventId: Long) -> Unit,
             onOpenWeek: (listId: String) -> Unit,
         ) = HomeScreen(
@@ -250,7 +248,6 @@ interface OrbitNavScreens {
             onCreateList = onCreateList,
             onAddPeopleToList = onAddPeopleToList,
             onOpenListSettings = onOpenListSettings,
-            onOpenContactWithFocus = onOpenContactWithFocus,
             onOpenPostCallNote = onOpenPostCallNote,
             onOpenWeek = onOpenWeek,
         )

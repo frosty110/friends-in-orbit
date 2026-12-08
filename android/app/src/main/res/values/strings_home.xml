@@ -64,24 +64,29 @@
     <!-- %1$s: how long ago, for example "3 weeks ago". -->
     <string name="home_why_ago">Spoke %1$s</string>
 
-    <!-- The 7-day rhythm strip on each card. Its header line is a button that opens the
-         Week screen for the list, with the key to the bar outlines beside it. -->
+    <!-- The 7-day rhythm strip on each card: seven rows, today last (HOME-15). Its header line
+         is a button that opens the Week screen for the list, with the key to the two colours
+         beside it. -->
     <string name="home_rhythm_see_week">See your week</string>
-    <!-- Two-colour key: each bar's outline shows who called. "You" = calls you made. -->
+    <!-- Two-colour key: on Home a segment's colour shows who called, on the Week screen a block's
+         outline. "You" = calls you made. -->
     <string name="home_rhythm_legend_you">You</string>
     <!-- "Them" = calls you received. -->
     <string name="home_rhythm_legend_them">Them</string>
     <string name="home_rhythm_legend_a11y">Bar outlines show direction: one color for calls you made, another for calls you received</string>
-    <!-- Screen-reader hint on a day column that has calls. -->
+    <!-- Screen-reader text for Home's key (HOME-15), where the colour is the bar itself. -->
+    <string name="home_rhythm_legend_fill_a11y">Bar colors show direction: one color for calls you made, another for calls you received</string>
+    <!-- Screen-reader hint on a Week screen day that has calls. -->
     <string name="home_rhythm_see_day">See this day</string>
     <plurals name="home_rhythm_day_calls">
         <item quantity="one">%1$d call</item>
         <item quantity="other">%1$d calls</item>
     </plurals>
-    <!-- Screen-reader label for one day column. %1$s: the day ("Monday 5 October", "Today"), %2$s: "2 calls",
-         %3$s: who called whom ("You called 1 · They called 1"). -->
-    <string name="home_rhythm_day_a11y">%1$s, %2$s. %3$s. Tap to see who.</string>
-    <!-- Screen-reader label for a day column with no calls, which cannot be tapped.
+    <!-- Screen-reader label for one day's row on Home. %1$s: the day ("Monday 5 October", "Today"),
+         %2$s: "2 calls", %3$s: who called whom ("You called 1 · They called 1"). A row is not a
+         button since HOME-15, so it no longer ends "Tap to see who." -->
+    <string name="home_rhythm_day_a11y">%1$s, %2$s. %3$s.</string>
+    <!-- Screen-reader label for a day with no calls.
          %1$s: the day ("Monday 5 October", "Yesterday"), %2$s: "No calls" (home_direction_none). -->
     <string name="home_rhythm_day_quiet_a11y">%1$s, %2$s</string>
 
