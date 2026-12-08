@@ -6,6 +6,7 @@
 
 - **The core loop**
   - [00 · Home](00-home/00-home.md)
+    - [Week row: alternate designs](00-home/week-row-alternatives.md)
   - [01 · Card View](01-card-view/01-card-view.md)
   - [02 · Contact Detail](02-contact-detail/02-contact-detail.md)
 
