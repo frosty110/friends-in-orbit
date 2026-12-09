@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -98,8 +99,8 @@ import app.orbit.ui.util.formatAgo
 import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Home screen: the always-on recommender (vision/00-home).
@@ -131,11 +132,10 @@ fun HomeScreen(
     // Long-press quick-actions menu — navigation legs (the NavHost owns routes).
     onAddPeopleToList: (listId: String) -> Unit = {},
     onOpenListSettings: (listId: String) -> Unit = {},
-    onOpenContactWithFocus: (contactId: String, focusNote: Boolean) -> Unit = { _, _ -> },
     // HOME-14: "Add a note" on a call waiting for one opens the note page (NOTE-04).
     onOpenPostCallNote: (contactId: String, callEventId: Long) -> Unit = { _, _ -> },
-    // HOME-13: the strip's "See your week" and the day sheet's "See the whole
-    // week" open the list's Week screen.
+    // HOME-13: the strip's "See your week" (and, since HOME-15, a tap on its
+    // rows) opens the list's Week screen.
     onOpenWeek: (listId: String) -> Unit = {},
     vm: HomeViewModel = hiltViewModel(),
     appVm: AppViewModel = hiltViewModel(),
@@ -236,9 +236,6 @@ fun HomeScreen(
         onListSettings = { listId -> onOpenListSettings(listId.toString()) },
         onArchive = { listId -> vm.archiveList(listId) },
         onDeleteConfirmed = { listId -> vm.requestDelete(listId) },
-        // HOME-8 — a rhythm-day sheet row taps through to the person. No note
-        // focus: this is "who was that", not a post-call prompt.
-        onOpenContact = { contactId -> onOpenContactWithFocus(contactId.toString(), false) },
         onOpenWeek = { listId -> onOpenWeek(listId.toString()) },
         // HOME-14: the calls waiting for a note. "Add a note" opens the
         // note page and leaves the call waiting until a note is saved
@@ -273,7 +270,6 @@ internal fun HomeContent(
     onListSettings: (Long) -> Unit = {},
     onArchive: (Long) -> Unit = {},
     onDeleteConfirmed: (Long) -> Unit = {},
-    onOpenContact: (contactId: Long) -> Unit = {},
     // HOME-13: a card's Week screen, from its strip or its day sheet.
     onOpenWeek: (listId: Long) -> Unit = {},
     // HOME-14: the calls waiting for a note, newest first, and what their
@@ -453,7 +449,6 @@ internal fun HomeContent(
                             onListSettings = { onListSettings(tile.id) },
                             onArchive = { onArchive(tile.id) },
                             onDelete = { pendingDeleteId = tile.id },
-                            onOpenContact = onOpenContact,
                             onOpenWeek = { onOpenWeek(tile.id) },
                         )
                         }
@@ -499,7 +494,6 @@ private fun ListTile(
     onListSettings: () -> Unit = {},
     onArchive: () -> Unit = {},
     onDelete: () -> Unit = {},
-    onOpenContact: (contactId: Long) -> Unit = {},
     onOpenWeek: () -> Unit = {},
 ) {
     val curtain = LocalPrivacyCurtain.current
@@ -510,10 +504,6 @@ private fun ListTile(
     // revealing); the neutral noun for a list is "List".
     val displayName = if (curtain) stringResource(R.string.components_curtain_list) else tile.name
     val haptic = LocalHapticFeedback.current
-    // HOME-8 — which rhythm day the user tapped open (index into tile.rhythm,
-    // 0 = six days ago). rememberSaveable so a rotation mid-sheet doesn't drop
-    // it. Held per tile: each card's strip opens its own day.
-    var openDayIndex by rememberSaveable(tile.id) { mutableStateOf<Int?>(null) }
 
     Box(
         modifier = Modifier
@@ -522,9 +512,9 @@ private fun ListTile(
             .clip(OrbitTheme.shapes.lg)
             .background(tone.wash)
             // Tap routes to Card View, where Call is; long-press opens the
-            // manage-this-list quick-actions menu. The card carries two
-            // smaller targets of its own, HOME-13's "See your week" and
-            // HOME-8's day columns, each with its own label. Next up has none
+            // manage-this-list quick-actions menu. The card carries
+            // smaller targets of its own: HOME-13's "See your week", and
+            // the strip's rows, which open the same week (HOME-15). Next up has none
             // since 2026-10-08 (HOME-9): its call button went.
             .combinedClickable(
                 onClick = onClick,
@@ -591,46 +581,13 @@ private fun ListTile(
                         bottom = OrbitTheme.spacing.x4,
                     ),
             ) {
-                // The day columns span the card's full width (the header row
-                // keeps its inset), so each day is a wider target: 42dp per
-                // day on a 360dp phone was under the 48dp floor.
                 RhythmStrip(
                     rhythm = tile.rhythm,
                     today = today,
-                    onDayClick = { index -> openDayIndex = index },
                     onSeeWeek = onOpenWeek,
-                    headerPadding = OrbitTheme.spacing.x4,
+                    horizontalPadding = OrbitTheme.spacing.x4,
                 )
             }
-        }
-    }
-
-    // HOME-8 — the tapped day's calls. Sits outside the card's Box so the
-    // sheet's scrim is not clipped by the card shape.
-    openDayIndex?.let { index ->
-        val day = tile.rhythm.getOrNull(index)
-        if (day == null || day.calls.isEmpty()) {
-            // The rhythm re-emitted while the sheet was open (a call landed, a
-            // member left) and this day no longer has anything to show. Close
-            // it — in an effect, never as a write during composition.
-            LaunchedEffect(index) { openDayIndex = null }
-        } else {
-            RhythmDaySheet(
-                dayLabel = rhythmDayLabel(index, tile.rhythm.size, today),
-                calls = day.calls,
-                curtain = curtain,
-                onOpenContact = { contactId ->
-                    openDayIndex = null
-                    onOpenContact(contactId)
-                },
-                onDismiss = { openDayIndex = null },
-                // HOME-13: every day the strip shows is in this week, so the
-                // Week screen opens on it.
-                onSeeWeek = {
-                    openDayIndex = null
-                    onOpenWeek()
-                },
-            )
         }
     }
 }
@@ -638,9 +595,9 @@ private fun ListTile(
 /**
  * "Today" / "Yesterday" / "Wednesday 3 June" for rhythm index [index], where
  * the last index is [today]. Derived from the same trailing-7-day window the
- * strip's weekday letters and spoken labels use, so the sheet title, the
- * tapped column and what TalkBack said about it can never disagree about
- * which day they mean.
+ * strip's row labels and spoken labels use, so a row's label, what TalkBack
+ * says about it and the Week screen can never disagree about which day they
+ * mean.
  */
 @Composable
 private fun rhythmDayLabel(index: Int, size: Int, today: LocalDate): String = remember(index, size, today) {
@@ -820,96 +777,154 @@ private fun NextUpRow(
 
 
 /**
- * HOME-7 — 7-day rhythm strip. Bars are RELATIVE to this list's own busiest day
- * (axis = 125% of it), so short-chat lists and long-call lists each read fully.
- * One bar segment per qualifying call, coloured per person; quiet days show a
- * faint dot. Reflection, not a dashboard: no numbers, no targets.
+ * HOME-7, HOME-8, HOME-15: the 7-day rhythm, as seven rows. The days roll:
+ * the first row is six days ago and the last is today, labelled "Today".
+ * Each qualifying call is a segment of its day's row, in the order of the
+ * day, and as long as the call ran: the list's busiest day fills the row
+ * ([rhythmSegments]). A quiet day is its empty track. Reflection, not a
+ * dashboard: no numbers, no targets.
  *
- * HOME-8 layers two things on top without changing that reading:
- *   - a **direction rim** on each bar (pink = you called, teal = they
- *     called), cut off from the fill by a near-black ring ([directionMark]).
- *     Fill stays the person, rim is the direction: two channels, never
- *     confusable, so "how much am I reaching out vs being reached" is
- *     answerable at a glance.
- *   - a **tap target per day**, which opens [RhythmDaySheet] with that day's
- *     calls: who, which way, how long, when.
+ * HOME-15 (2026-12-08, from the owner's sketch, vision/00-home/
+ * week-row-alternatives.md option I) turned the strip on its side. Until then
+ * each day was a 48dp column of stacked bars, a bar's FILL the person and a
+ * 3dp pink or teal RIM, insulated by a near-black ring, the direction. The
+ * person tone could not be read on the card (five tones repeat across a
+ * list), and the direction rested on a 3dp line. Now the segment's fill IS
+ * the direction (pink you called, teal they called), and a row has about
+ * four times the room a column had, so length reads as time. The owner's
+ * sketch also counted each side ("4 your calls"); those counts are left out:
+ * a count on the card face is a badge (rules.md Design 9) and the scoreboard
+ * HOME-8's guard keeps off the card.
  *
- * HOME-13 makes the header line the way into the Week screen: "See your
- * week" with a chevron, the legend still beside it ([onSeeWeek]).
+ * A row is about 24dp, under the 48dp floor (rules.md Design 3), so a day is
+ * no longer a tap target of its own: a tap anywhere on the rows opens the
+ * Week screen ([onSeeWeek]), whose day heads open the day sheet. Until
+ * HOME-15 each day column opened [RhythmDaySheet] from here. TalkBack still
+ * hears one node per day, in words ([dayA11yLabel]); the tap over the rows is
+ * a pointer shortcut with its semantics cleared, the Week screen's precedent
+ * for its blocks, and "See your week" above is the same action as a button.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RhythmStrip(
     rhythm: List<RhythmDay>,
     today: LocalDate,
-    onDayClick: (index: Int) -> Unit,
     onSeeWeek: () -> Unit,
-    headerPadding: Dp = 0.dp,
+    horizontalPadding: Dp = 0.dp,
 ) {
-    // The drawn glyph is the one-letter weekday ("S M T W T F S"). Keyed on
-    // `today` (HOME-12): remembered once, the letters sat a day behind the
-    // feed's buckets after a midnight in the background.
-    val glyphs = remember(today) {
+    // The drawn label: "Wed 2" for the six days before, "Today" for the last
+    // (the day sheet's own word for it, through formatDayHeader). Keyed on
+    // `today` (HOME-12), so the labels never sit a day behind the feed.
+    val todayWord = rhythmDayLabel(index = 6, size = 7, today = today)
+    val labels = remember(today, todayWord) {
+        val short = DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
         (0..6).map { offset ->
-            today.minusDays((6 - offset).toLong())
-                .dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
+            if (offset == 6) todayWord else today.minusDays((6 - offset).toLong()).format(short)
         }
     }
-    // What TalkBack says for the day is a different string from the glyph:
-    // "T" is Tuesday or Thursday and "S" either weekend day, so a column that
-    // announced its letter said nothing. The spoken day comes from the same
-    // formatDayHeader call the day sheet's title uses ("Today", "Yesterday",
-    // "Wednesday 3 June"), so the column and the sheet it opens agree.
+    // What TalkBack says names the whole day ("Wednesday 2 December"), the
+    // same formatDayHeader call the day sheet and the Week screen use.
     val spokenLabels = (0..6).map { offset ->
         rhythmDayLabel(index = offset, size = 7, today = today)
     }
-    // Every bar's height and mark, laid out for the whole strip at once so the
-    // busiest day sets the scale and each day is fitted to its column.
-    val bars = remember(rhythm) {
-        rhythmBars(rhythm.map { day -> day.calls.map { it.durationSeconds } })
+    // One label column for every row, as wide as the widest label in the
+    // current text size, so the tracks start together and a label is never
+    // cut at 200%.
+    val measurer = rememberTextMeasurer()
+    val labelStyle = OrbitTheme.type.micro.copy(fontWeight = FontWeight.SemiBold)
+    val density = LocalDensity.current
+    val labelWidth = remember(labels, labelStyle, density) {
+        with(density) { labels.maxOf { measurer.measure(it, labelStyle).size.width }.toDp() }
+    }
+    // The week's busiest day sets the scale for every row.
+    val busiest = remember(rhythm) {
+        rhythm.maxOfOrNull { day -> day.calls.sumOf { it.durationSeconds.toLong() } } ?: 0L
     }
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)) {
         // A flow, not a row: at large text the legend moves under the button
         // rather than squeezing "See your week" onto two lines.
         FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = headerPadding),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            // HOME-13: the line that said "Last 7 days" is the button to the
-            // whole week (the owner asked for a bigger chart behind "See this
-            // day"). Its own 48dp target, inside the card's: the card's tap
-            // still opens the deck everywhere else. The end padding is the
-            // least gap to the legend on one line, and nothing once it wraps.
+            // HOME-13: the button to the whole week. Its own 48dp target,
+            // inside the card's: the card's tap still opens the deck
+            // everywhere else. The end padding is the least gap to the
+            // legend on one line, and nothing once it wraps.
             SeeWeekLink(
                 text = stringResource(R.string.home_rhythm_see_week),
                 onClick = onSeeWeek,
                 modifier = Modifier.padding(end = OrbitTheme.spacing.x2),
             )
-            // The rim colours are meaningless without a key, and the sheet is
-            // one tap too far to serve as the only explanation. Kept to two
-            // words so it survives large font scales on a narrow card.
-            DirectionLegend()
+            // Two colours are meaningless without a key. Two words, so it
+            // survives large font scales on a narrow card.
+            SegmentLegend()
         }
-        // The button's 48dp already leaves air above the bars.
-        Spacer(Modifier.height(OrbitTheme.spacing.x1))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            rhythm.forEachIndexed { idx, day ->
-                DayColumn(
-                    day = day,
-                    glyph = glyphs.getOrElse(idx) { "" },
-                    spokenLabel = spokenLabels.getOrElse(idx) { "" },
-                    isToday = idx == rhythm.lastIndex,
-                    bars = bars[idx],
-                    onClick = { onDayClick(idx) },
-                    modifier = Modifier.weight(1f),
-                )
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(RHYTHM_ROW_GAP),
+            ) {
+                rhythm.forEachIndexed { idx, day ->
+                    DayRow(
+                        day = day,
+                        label = labels.getOrElse(idx) { "" },
+                        labelWidth = labelWidth,
+                        spokenLabel = spokenLabels.getOrElse(idx) { "" },
+                        isToday = idx == rhythm.lastIndex,
+                        busiest = busiest,
+                    )
+                }
             }
+            // The pointer shortcut over the rows (see above). Drawn over them
+            // so the press shows on the whole chart.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(OrbitTheme.shapes.sm)
+                    .clearAndSetSemantics { }
+                    .clickable(onClick = onSeeWeek),
+            )
         }
+    }
+}
+
+/** HOME-15: the key to the segments' two colours, each swatch a short
+ *  segment, so the key is drawn the way the rows are. The Week screen keeps
+ *  [DirectionLegend], the key to its rimmed blocks. */
+@Composable
+private fun SegmentLegend() {
+    val legendDescription = stringResource(R.string.home_rhythm_legend_fill_a11y)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x2),
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = legendDescription
+        },
+    ) {
+        SegmentSwatch(label = stringResource(R.string.home_rhythm_legend_you), fill = OrbitTheme.colors.directionOutgoing)
+        SegmentSwatch(label = stringResource(R.string.home_rhythm_legend_them), fill = OrbitTheme.colors.directionIncoming)
+    }
+}
+
+@Composable
+private fun SegmentSwatch(label: String, fill: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x1),
+    ) {
+        Box(
+            Modifier
+                .size(width = 14.dp, height = RHYTHM_SEGMENT_HEIGHT)
+                .clip(CircleShape)
+                .background(fill),
+        )
+        Text(
+            text = label,
+            style = OrbitTheme.type.micro.copy(color = OrbitTheme.colors.fgSubtle),
+        )
     }
 }
 
@@ -954,125 +969,94 @@ private fun LegendSwatch(label: String, rim: Color) {
     }
 }
 
+/** HOME-15: one day of the strip: its label, then its track with one
+ *  segment per call. One TalkBack node, named by the whole day. */
 @Composable
-private fun DayColumn(
+private fun DayRow(
     day: RhythmDay,
-    glyph: String,
+    label: String,
+    labelWidth: Dp,
     spokenLabel: String,
     isToday: Boolean,
-    bars: List<RhythmBar>,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    busiest: Long,
 ) {
-    // A quiet day has nothing to open, so it stays inert rather than presenting
-    // a tap target that leads to an empty sheet.
-    val tappable = day.calls.isNotEmpty()
-    // Resolved in composition: the semantics blocks below are not composable.
-    val a11yLabel = dayA11yLabel(spokenLabel, day.calls)
-    val quietLabel = stringResource(
-        R.string.home_rhythm_day_quiet_a11y,
-        spokenLabel,
-        stringResource(R.string.home_direction_none),
-    )
-    val seeDayLabel = stringResource(R.string.home_rhythm_see_day)
-    Column(
-        modifier = modifier
-            .clip(OrbitTheme.shapes.sm)
-            .then(
-                if (tappable) {
-                    Modifier
-                        .clickable(onClickLabel = seeDayLabel, onClick = onClick)
-                        // mergeDescendants so the column announces as one target
-                        // ("Monday 5 October, 2 calls…") instead of the bare
-                        // weekday letter the child Text would otherwise contribute.
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = a11yLabel
-                        }
-                } else {
-                    // Still one node per day, so TalkBack hears seven days and
-                    // a quiet one is a fact ("Friday 2 October, No calls"), not
-                    // a lone letter. mergeDescendants, not clearAndSetSemantics:
-                    // only a merging node stays a node of its own under the
-                    // card's combinedClickable; a clearing one was folded into
-                    // the card's announcement with every other quiet day. The
-                    // glyph merges in as text, and a description is what
-                    // TalkBack speaks when a node has one.
-                    Modifier.semantics(mergeDescendants = true) { contentDescription = quietLabel }
-                },
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x2),
+    val a11yLabel = if (day.calls.isEmpty()) {
+        stringResource(R.string.home_rhythm_day_quiet_a11y, spokenLabel, stringResource(R.string.home_direction_none))
+    } else {
+        dayA11yLabel(spokenLabel, day.calls)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = RHYTHM_ROW_MIN)
+            // One node per day, so TalkBack hears seven days and a quiet one
+            // is a fact ("Friday 2 October, No calls"). mergeDescendants, not
+            // clearAndSetSemantics: only a merging node stays a node of its
+            // own under the card's combinedClickable.
+            .semantics(mergeDescendants = true) { contentDescription = a11yLabel },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x2),
     ) {
-        Box(
-            modifier = Modifier.height(RHYTHM_BAR_AREA),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            if (day.calls.isEmpty()) {
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(OrbitTheme.colors.line),
-                )
-            } else {
-                // The heights and marks come from [rhythmBars], already fitted
-                // to this column; each bar is placed at its own edges. Not a
-                // Column of bars: a Column measures each child against what
-                // the ones above it left, so a short call under a long one was
-                // squeezed to its rim and ring, or to nothing, while the mark
-                // was still drawn for the height it asked for.
-                Layout(
-                    content = {
-                        day.calls.forEachIndexed { i, call ->
-                            Box(
-                                Modifier
-                                    .directionMark(
-                                        rim = directionColor(call.direction),
-                                        separator = OrbitTheme.colors.directionSeparator,
-                                        corner = RHYTHM_BAR_CORNER,
-                                        rimWidth = bars[i].rim.dp,
-                                        separatorWidth = bars[i].ring.dp,
-                                    )
-                                    .background(OrbitTheme.tones.rhythmBarForId(call.contactId)),
-                            )
-                        }
-                    },
-                    modifier = Modifier.size(width = RHYTHM_BAR_WIDTH, height = RHYTHM_BAR_AREA),
-                ) { measurables, constraints ->
-                    // Each edge is rounded to a pixel once, so the bars and
-                    // gaps add up to the column exactly; rounding each height
-                    // instead could overrun it by a pixel or two.
-                    val edges = bars.map { bar ->
-                        bar.top.dp.roundToPx() to (bar.top + bar.height).dp.roundToPx()
-                    }
-                    val placeables = measurables.mapIndexed { i, measurable ->
-                        val (top, bottom) = edges[i]
-                        measurable.measure(Constraints.fixed(constraints.maxWidth, (bottom - top).coerceAtLeast(0)))
-                    }
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeables.forEachIndexed { i, placeable -> placeable.place(0, edges[i].first) }
-                    }
-                }
-            }
-        }
-        // Today is set apart by weight and ink, not the accent: in the accent
-        // (as the prototype draws it) a Home with N lists spent the screen's
-        // one accent N times on letters nobody taps (rules.md Design 5).
+        // Today is set apart by weight and ink, never the accent: a Home with
+        // N lists would spend the screen's one accent N times (rules.md
+        // Design 5).
         Text(
-            text = glyph,
+            text = label,
+            maxLines = 1,
+            modifier = Modifier.width(labelWidth),
             style = OrbitTheme.type.micro.copy(
                 color = if (isToday) OrbitTheme.colors.fg else OrbitTheme.colors.fgSubtle,
                 fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
             ),
         )
+        Box(
+            Modifier
+                .weight(1f)
+                .height(RHYTHM_SEGMENT_HEIGHT)
+                .clip(CircleShape)
+                .background(OrbitTheme.colors.fgSubtle.copy(alpha = RHYTHM_TRACK_ALPHA)),
+        ) {
+            if (day.calls.isNotEmpty()) {
+                val seconds = day.calls.map { it.durationSeconds }
+                Layout(
+                    content = {
+                        day.calls.forEach { call ->
+                            Box(Modifier.clip(CircleShape).background(directionColor(call.direction)))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(RHYTHM_SEGMENT_HEIGHT),
+                ) { measurables, constraints ->
+                    val segments = rhythmSegments(
+                        seconds = seconds,
+                        busiest = busiest,
+                        width = constraints.maxWidth.toFloat(),
+                        gap = RHYTHM_SEGMENT_GAP.toPx(),
+                        least = RHYTHM_SEGMENT_MIN.toPx(),
+                    )
+                    // Placed at the offsets the helper fitted, never by adding
+                    // the full gap here: on a crowded day it narrows the gap,
+                    // and a 3dp step pushed the last calls off the track.
+                    // Each edge is rounded to a pixel once.
+                    val edges = segments.map { seg ->
+                        seg.start.roundToInt() to (seg.start + seg.width).roundToInt()
+                    }
+                    val placeables = measurables.mapIndexed { i, m ->
+                        val (start, end) = edges[i]
+                        m.measure(Constraints.fixed((end - start).coerceAtLeast(0), constraints.maxHeight))
+                    }
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeables.forEachIndexed { i, p -> p.place(edges[i].first, 0) }
+                    }
+                }
+            }
+        }
     }
 }
 
 /**
- * Screen-reader label for a day column with calls. The rim colours carry the
- * direction split visually; this is the same information in words, since a
- * colour rim is invisible to TalkBack. [dayLabel] is the spoken day, never
- * the drawn letter.
+ * Screen-reader label for a day with calls. The segment colours carry the
+ * direction split visually; this is the same in words, since a colour is
+ * invisible to TalkBack. [dayLabel] is the spoken day, never the drawn label.
  */
 @Composable
 private fun dayA11yLabel(dayLabel: String, calls: List<RhythmCall>): String =
@@ -1133,95 +1117,71 @@ private fun CreateListTile(label: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * One call's bar on the rhythm strip, in dp: how far down its day's 48dp
- * column it starts ([top]), how tall it is, and the [rim] and [ring] its
- * [directionMark] draws.
- */
+/** One call's segment on a day's track, in the units of the track's width:
+ *  where it starts and how wide it is. */
 @Immutable
-internal data class RhythmBar(val top: Float, val height: Float, val rim: Float, val ring: Float)
+internal data class RhythmSegment(val start: Float, val width: Float)
 
 /**
- * HOME-7: the strip's bars, one list per day and one bar per call in the
- * day's order, from each call's length in seconds ([days]).
+ * HOME-15: one day's segments, in the units of [width], one per call in the
+ * day's order, from each call's length in seconds ([seconds]). Each carries
+ * its own start, so a caller places it there: the gap is narrowed on a
+ * crowded day, and a caller stepping by the full [gap] overran the track.
  *
- * The scale is the list's busiest day with 25% headroom ([RHYTHM_HEADROOM]),
- * so its calls would stack to 38.4dp. Each bar is at least the floor
- * ([RHYTHM_BAR_MIN], 14dp: the 3dp rim and 1.5dp ring top and bottom leave
- * 5dp of the person's colour), or an even split of the column on a day of
- * four or more calls, where the floors would not fit. A day whose bars fit
- * is drawn as they are.
- *
- * A day whose bars would not fit is fitted here, not left to the layout.
- * Until 2026-10-08 the floor was added on top of a long bar's own height and
- * a Column stacked the bars, giving each only what the ones above it left: on
- * the busiest day a 5-minute call after a 40-minute one got 10.9dp, 1.9dp of
- * it colour, and with 30, 3 and 3 minutes the third bar got nothing. Now each
- * bar keeps a least height (the floor, or on a day of three or more calls the
- * column split one more way than it has calls, so there is always height left
- * to tell a long call from a short one), and what is left is shared in
- * proportion to how much more each bar wanted. The column is exactly full, no
- * call loses its bar, and a longer call is never drawn shorter than a shorter
- * one on the same day.
- *
- * The mark is scaled from the height drawn, not the height wanted: the full
- * rim and ring down to [RHYTHM_MARK_LEAST] (11dp, which still leaves 2dp of
- * colour), then in proportion, so the fill never vanishes. With the headroom,
- * a day of up to three calls keeps the full mark on every bar; only a busier
- * day thins it. The gaps take at most half the column, so however many calls
- * a day has, each keeps some height.
+ * The scale is the week's busiest day ([busiest], its calls' seconds summed):
+ * that day's segments and gaps fill the track exactly. Each segment is at
+ * least [least] wide, so a 3-minute call is still a mark, or an even share of
+ * the track on a day too full for that. A day whose segments would overrun
+ * the track (floors on top of a busy day) is fitted: each keeps a least width
+ * and the rest is shared in proportion to how much more each wanted, so the
+ * track is never overrun, every call keeps a segment, and a longer call is
+ * never drawn shorter than a shorter one on the same day. The gaps take at
+ * most half the track.
  */
-internal fun rhythmBars(days: List<List<Int>>): List<List<RhythmBar>> {
-    val busiest = days.maxOfOrNull { day -> day.sumOf { it.toLong() } } ?: 0L
-    val scaleMax = busiest.coerceAtLeast(1L) * RHYTHM_HEADROOM
-    return days.map { day -> rhythmDayBars(day, scaleMax) }
-}
-
-private fun rhythmDayBars(seconds: List<Int>, scaleMax: Float): List<RhythmBar> {
+internal fun rhythmSegments(
+    seconds: List<Int>,
+    busiest: Long,
+    width: Float,
+    gap: Float,
+    least: Float,
+): List<RhythmSegment> {
     val n = seconds.size
-    if (n == 0) return emptyList()
-    val area = RHYTHM_BAR_AREA.value
-    val gap = if (n == 1) 0f else minOf(RHYTHM_BAR_GAP.value, area / 2f / (n - 1))
-    val budget = area - gap * (n - 1)
-    val floor = minOf(RHYTHM_BAR_MIN.value, budget / n)
-    val wanted = seconds.map { s -> maxOf(floor, (s / scaleMax).coerceIn(0f, 1f) * area) }
-    val heights = if (wanted.sum() <= budget) {
+    if (n == 0 || width <= 0f) return List(n) { RhythmSegment(0f, 0f) }
+    val g = if (n == 1) 0f else minOf(gap, width / 2f / (n - 1))
+    val budget = width - g * (n - 1)
+    val floor = minOf(least, budget / n)
+    val scale = busiest.coerceAtLeast(1L).toFloat()
+    val wanted = seconds.map { s -> maxOf(floor, (s / scale).coerceIn(0f, 1f) * budget) }
+    val widths = if (wanted.sum() <= budget) {
         wanted
     } else {
-        val least = minOf(floor, budget / (n + 1))
-        val room = budget - least * n
-        val excess = wanted.sum() - least * n
-        wanted.map { w -> least + (w - least) * room / excess }
+        val keep = minOf(floor, budget / (n + 1))
+        val room = budget - keep * n
+        val excess = wanted.sum() - keep * n
+        wanted.map { w -> keep + (w - keep) * room / excess }
     }
-    var top = (area - heights.sum() - gap * (n - 1)).coerceAtLeast(0f)
-    return heights.map { h ->
-        val mark = (h / RHYTHM_MARK_LEAST.value).coerceAtMost(1f)
-        val bar = RhythmBar(
-            top = top,
-            height = h,
-            rim = DIRECTION_RIM.value * mark,
-            ring = DIRECTION_SEPARATOR.value * mark,
-        )
-        top += h + gap
-        bar
+    var x = 0f
+    return widths.map { w ->
+        val seg = RhythmSegment(start = x, width = w)
+        x += w + g
+        seg
     }
 }
 
-private val RHYTHM_BAR_AREA: Dp = 48.dp
-private val RHYTHM_BAR_WIDTH: Dp = 26.dp
-private const val RHYTHM_HEADROOM: Float = 1.25f
+// HOME-15: a row's least height and the gap between rows (the label sets the
+// height at large text), the track's thickness, the least segment and the gap
+// between a day's segments.
+private val RHYTHM_ROW_MIN: Dp = 24.dp
+private val RHYTHM_ROW_GAP: Dp = 2.dp
+private val RHYTHM_SEGMENT_HEIGHT: Dp = 12.dp
+private val RHYTHM_SEGMENT_MIN: Dp = 8.dp
+private val RHYTHM_SEGMENT_GAP: Dp = 3.dp
+private const val RHYTHM_TRACK_ALPHA: Float = 0.12f
 
-// HOME-8: the bar's outer corner, shared with the legend swatch so the key and
-// the mark are literally the same object. The rim and ring widths live with
-// [directionMark] because the day sheet's avatar rings use them too.
+// The Week screen's key ([DirectionLegend]) draws its blocks' mark: the outer
+// corner and the least block that holds the whole rim and ring.
 private val RHYTHM_BAR_CORNER: Dp = 6.dp
-private val RHYTHM_BAR_GAP: Dp = 3.dp
 private val RHYTHM_BAR_MIN: Dp = 14.dp
-
-// The least bar that still holds the whole mark: the rim and ring top and
-// bottom (9dp) and 2dp of the person's colour. A shorter bar, which only a day
-// of four or more calls draws, scales the rim and ring down with it.
-private val RHYTHM_MARK_LEAST: Dp = (DIRECTION_RIM + DIRECTION_SEPARATOR) * 2 + 2.dp
 
 // ---- Previews ----
 

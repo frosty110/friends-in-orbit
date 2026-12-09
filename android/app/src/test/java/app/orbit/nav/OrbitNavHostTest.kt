@@ -758,7 +758,6 @@ private class StubScreens : OrbitNavScreens {
         onCreateList: () -> Unit,
         onAddPeopleToList: (listId: String) -> Unit,
         onOpenListSettings: (listId: String) -> Unit,
-        onOpenContactWithFocus: (contactId: String, focusNote: Boolean) -> Unit,
         onOpenPostCallNote: (contactId: String, callEventId: Long) -> Unit,
         onOpenWeek: (listId: String) -> Unit,
     ) {

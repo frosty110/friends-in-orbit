@@ -47,8 +47,9 @@ internal object OrbitPrimitives {
     val CreamDim       = Color(0xFFC9C2B9)
     val LineDark       = Color(0xFF3D3631)
 
-    // HOME-8: call-direction rim colors for the 7-day rhythm bars and the day
-    // sheet's avatar rings. A bar's FILL is the person (OrbitTones.rhythmBars),
+    // HOME-8: call-direction rim colors for the Week screen's blocks and the
+    // day sheet's avatar rings, and since HOME-15 (2026-12-08) the FILL of
+    // Home's rhythm segments, which carry no person tone. A bar's FILL is the person (OrbitTones.rhythmBars),
     // its RIM is the direction, so the two channels must never be confusable.
     // Pink and teal sit outside every theme's warm personality range (the
     // fills are terracotta, sage, amber, brick and stone dots), and they are

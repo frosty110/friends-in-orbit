@@ -48,7 +48,8 @@ import app.orbit.ui.util.formatDuration
 /**
  * HOME-8 — the day behind a rhythm bar.
  *
- * Tapping a day column on the 7-day strip opens this sheet: who you actually
+ * A day on the Week screen opens this sheet (since HOME-15, 2026-12-08;
+ * until then a day column on Home's 7-day strip did too): who you actually
  * spoke to that day, which way each call went, how long it ran, and when.
  * The strip answers "how was my week"; this answers "who was that". Each row
  * says the direction in words and wears it as the avatar's rim, with no
@@ -63,9 +64,11 @@ import app.orbit.ui.util.formatDuration
  * mask to "Someone", photos are withheld, and initials derive from the masked
  * literal — the BrowseRow / CallLogScreen convention.
  *
- * HOME-13: opened from Home's strip, the sheet ends in "See the whole week"
+ * HOME-13: opened from Home's strip, the sheet ended in "See the whole week"
  * ([onSeeWeek]), which opens the list's Week screen. The Week screen opens
  * this same sheet for one of its days and passes null: it is already there.
+ * Since HOME-15 Home opens no sheet, so no caller passes [onSeeWeek] today;
+ * it is kept for the preview and left to a follow-up to remove.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

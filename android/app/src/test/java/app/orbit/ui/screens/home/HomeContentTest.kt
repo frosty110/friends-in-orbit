@@ -3,12 +3,12 @@ package app.orbit.ui.screens.home
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasNoClickAction
@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -198,7 +197,9 @@ class HomeContentTest {
         compose.onAllNodesWithText("Inner orbit", substring = true).assertCountEquals(0)
     }
 
-    // HOME-8 acceptance: one node per day, named by the day, not the letter.
+    // HOME-8 acceptance, amended by HOME-15: one node per day, named by the
+    // day, not its drawn label. Since HOME-15 a row is not a button (it is
+    // under the 48dp floor): the rows' pointer shortcut opens the week.
     @Test
     fun a_day_with_calls_announces_the_full_day_and_what_happened() {
         setHome()
@@ -208,7 +209,7 @@ class HomeContentTest {
             context.resources.getQuantityString(R.plurals.home_rhythm_day_calls, 1, 1),
             directionSummary(rhythm[0].calls).asString(context),
         )
-        compose.onNodeWithContentDescription(expected).assertHasClickAction()
+        compose.onNodeWithContentDescription(expected).assertHasNoClickAction()
     }
 
     // Both cards are quiet five days ago, so two nodes: one per card, each a
@@ -241,10 +242,11 @@ class HomeContentTest {
         assertEquals(listOf(1L), weeksOpened)
     }
 
-    // HOME-13: the day sheet ends in "See the whole week", which closes the
-    // sheet and opens the week that holds the day.
+    // HOME-15: the rows open the list's Week screen, as "See your week"
+    // does. The tap is a pointer shortcut with no semantics of its own, so it
+    // is injected as a touch on a day's row, where the shortcut lies.
     @Test
-    fun the_day_sheet_links_to_the_whole_week() {
+    fun a_tap_on_the_rows_opens_that_lists_week() {
         setHome()
         val day = context.getString(
             R.string.home_rhythm_day_a11y,
@@ -252,16 +254,11 @@ class HomeContentTest {
             context.resources.getQuantityString(R.plurals.home_rhythm_day_calls, 1, 1),
             directionSummary(rhythm[0].calls).asString(context),
         )
-        compose.onNodeWithContentDescription(day).performClick()
-        compose.waitForIdle()
-
-        // The sheet is a window of its own, which Robolectric does not route
-        // an injected touch into; the click action is what a tap runs.
-        compose.onNodeWithText(context.getString(R.string.home_rhythm_see_whole_week))
-            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription(day).performTouchInput { click() }
         compose.waitForIdle()
 
         assertEquals(listOf(1L), weeksOpened)
+        // No day sheet opens from Home any more: its "See the whole week" is absent.
         compose.onAllNodesWithText(context.getString(R.string.home_rhythm_see_whole_week)).assertCountEquals(0)
     }
 

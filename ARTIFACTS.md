@@ -10,11 +10,12 @@ repo wins and the copy is republished.
 
 ## Published on claude.ai
 
-There is exactly one, and it mirrors one file.
+There are two, and each mirrors one file.
 
 | Artifact | Link | Mirrors | Who can open it |
 |---|---|---|---|
 | Orbit Flow Prototype | https://claude.ai/artifact/XVatbjrA7kJ2VzvvwkWimp | [`vision/flows/prototype/index.html`](vision/flows/prototype/index.html) | The owner only, until shared |
+| Orbit week row alternatives | https://claude.ai/artifact/Dg5DHbHVuqUYnhSbxbPDsw | [`vision/00-home/week-row-prototype/index.html`](vision/00-home/week-row-prototype/index.html) | The owner only, until shared |
 
 Its state on 2026-12-08: in step with this branch. It draws Home's new week row
 (HOME-15: seven day rows, today last, a segment per call), the alternative design
@@ -47,7 +48,7 @@ needs a build step.
 |---|---|---|
 | Vision site (docsify, renders the `vision/` Markdown) | [`vision/index.html`](vision/index.html) | `vision/**/*.md` |
 | Per-screen renders of the shipped app (`actual-*.png`) | `vision/<NN-page>/` | JVM preview gallery (`PreviewGalleryTest`); see [`vision/README.md`](vision/README.md), Provenance |
-| Home week row alternatives, options A to I (PR #21, not yet on `main`) | `vision/00-home/week-row-prototype/index.html`, `vision/00-home/week-row-alternatives.md` | Option I is what HOME-15 built |
+| Home week row alternatives, options A to I (published, see above) | [`vision/00-home/week-row-prototype/index.html`](vision/00-home/week-row-prototype/index.html), [`vision/00-home/week-row-alternatives.md`](vision/00-home/week-row-alternatives.md) | Option I is what HOME-15 built |
 | Home redesign prototype and its shots (`design-*.png`) | [`vision/00-home/prototype/index.html`](vision/00-home/prototype/index.html) | Graduated from sketch 001 below |
 | Design boards: one page per screen gathering its renders, prototypes, parts and open design work | [`vision/boards/`](vision/boards/README.md) | Links into the rows above; no pictures of its own |
 | Before and after pairs from the UX pass | [`vision/before-after/`](vision/before-after/README.md) | JVM gallery renders at `df3b41b` and `2cf083b` |
