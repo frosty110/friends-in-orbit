@@ -140,8 +140,12 @@ occurredAt >= …` and no `LIMIT`. Home uses the result for the last 7 days and 
 next-up person's latest connection. A list that has been in use for two years loads two
 years of calls, per list, on every write (P1).
 
-**Fix.** Add a `since` parameter and pass `today minus 6 days` from Home (the latest
-connection already comes from `observeLatestPerContactInList`). The Week screen
+**Fix.** Add a `since` parameter and pass `today minus 6 days` for the rhythm. Next up's
+"Spoke 3 weeks ago" needs the newest connection of any age, and
+`observeLatestPerContactInList` is not a substitute: it returns the newest event,
+attempts included. So add a small query for the newest connection (not an attempt) of
+the next-up person, or of each member, before bounding the rhythm read; bounding alone
+would blank that line for anyone last reached more than a week ago. The Week screen
 legitimately needs the full history to page back, so give it its own query, ideally
 paged by week. **Impact M (grows with time), effort S.**
 
@@ -163,8 +167,12 @@ worker then finds zero widget ids and does nothing (`WidgetUpdateWorker.doWork`)
 widget receiver overrides `onEnabled` or `onDisabled`.
 
 **Fix.** Enqueue the periodic sweep from the receivers' `onEnabled` and cancel it in
-`onDisabled`. Move `homeFeed.prime()` to the first activity start (or behind
-`ProcessLifecycleOwner` reaching STARTED) so background wakes skip it; check whether
+`onDisabled`. Moving `homeFeed.prime()` alone is not enough: `OrbitApp` injects
+`HomeFeed`, and its `tiles` and `enrichment` start their `SharingStarted.Eagerly`
+subscriptions when Hilt constructs it, before `prime()` runs. Inject it as
+`dagger.Lazy<HomeFeed>` (or `Provider`) in `OrbitApp` and touch it on the first activity
+start (or when `ProcessLifecycleOwner` reaches STARTED), so a background wake never
+builds it; the same applies to anything else `onCreate` injects only for the UI. Check whether
 `reAnchorAll` needs to run on every start or only on boot, time-zone change and app
 update. **Impact M (battery, and less work racing the worker), effort S.** Cost per
 wake is reasoned, not measured.
