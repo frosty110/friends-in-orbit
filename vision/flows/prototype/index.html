@@ -8,6 +8,7 @@
      Self-contained: open this file in a browser. Feedback notes save to this browser here,
      and to the page itself when published as a claude.ai artifact. -->
 <title>Orbit Flow Prototype</title>
+<meta name="claude:search" content="A clickable phone prototype of a contact-calling app, every screen and journey of the shipped Android app laid out for design review. Pick a screen and state from the rail, or step through a journey with the next control outlined. Warm, rounded cards in light and dark, with a side panel of what each screen owes the user and notes per screen. Also a flow map, UX review board or interactive mockup.">
 <meta name="description" content="Every Orbit screen and flow as a clickable phone prototype, organised for review, with per-screen feedback notes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -521,18 +522,22 @@ textarea.fb:focus { outline: 2px solid var(--markup); outline-offset: 0; border-
    that insulates it, then the fill. The swatch is the same object as the bar. */
 .rh-head .sw, .wk-legend .sw { display: inline-block; width: 16px; height: 14px; border-radius: 6px; background: color-mix(in srgb, var(--fg-subtle) 22%, var(--surface)); border: 3px solid var(--dir-out); box-shadow: inset 0 0 0 1.5px var(--dir-sep); vertical-align: -3px; margin-right: 4px; }
 .rh-head .sw.in, .wk-legend .sw.in { border-color: var(--dir-in); }
-.rh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.rh-day { display: flex; flex-direction: column; align-items: center; gap: 7px; border: 0; background: transparent; padding: 0; font: inherit; color: inherit; }
-.rh-day.has { cursor: pointer; }
-/* HOME-7: each bar sits at its own top and height in the day's 48px column (rhythmBars), so a
-   crowded day's bars all fit it; the rim and ring come in per bar, thinned only on a day of four
-   or more calls. */
-.rh-col { position: relative; height: 48px; width: 100%; }
-.rh-dot { position: absolute; left: 50%; bottom: 0; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--line); }
-.rh-bar { position: absolute; left: 50%; width: 26px; margin-left: -13px; border-radius: 6px; border: 3px solid var(--dir-out); box-shadow: inset 0 0 0 1.5px var(--dir-sep); }
-.rh-bar.in { border-color: var(--dir-in); }
-.rh-l { font-size: 12px; color: var(--fg-subtle); }
-.rh-l.today { color: var(--accent); font-weight: 600; }
+/* HOME-15 (2026-12-08): the strip on its side. Seven rows, today last, in one grid so every label
+   shares one column as wide as the widest, and the tracks start together. A row is 24px; a tap
+   anywhere on the rows opens the Week screen (a pointer shortcut, like the Week screen's blocks),
+   so no day is a target of its own. */
+.rh-rows { display: grid; grid-template-columns: max-content 1fr; column-gap: 8px; row-gap: 2px; align-items: center; border-radius: 8px; cursor: pointer; }
+.rh-row { display: contents; }
+.rh-l { font-size: 12px; line-height: 24px; color: var(--fg-subtle); white-space: nowrap; }
+.rh-l.today { color: var(--fg); font-weight: 600; }
+/* A 12px track at 12% subtle ink; each call a segment filled with its direction, no rim or ring. */
+.rh-track { position: relative; height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--fg-subtle) 12%, transparent); overflow: hidden; }
+.rh-seg { position: absolute; top: 0; height: 12px; border-radius: 999px; background: var(--dir-out); }
+.rh-seg.in { background: var(--dir-in); }
+/* The key on Home: two short segments in the two colours (SegmentLegend). The Week screen keeps
+   the rimmed swatches below (DirectionLegend). */
+.rh-head .seg-sw { display: inline-block; width: 14px; height: 12px; border-radius: 999px; background: var(--dir-out); vertical-align: -2px; margin-right: 4px; }
+.rh-head .seg-sw.in { background: var(--dir-in); }
 .heat i.h0 { background: color-mix(in srgb, var(--accent-deep) 6%, var(--line-soft)); }
 .heat i.h1 { background: color-mix(in srgb, var(--accent-deep) 25%, var(--line-soft)); }
 .heat i.h2 { background: color-mix(in srgb, var(--accent-deep) 45%, var(--line-soft)); }
@@ -864,40 +869,31 @@ const BUSY_WEEK = [
 ];
 // The week the strip shows for a list: In touch's busy week while Home shows its "Busy days" state.
 const stripDays = (lid) => (D.busyStrip && lid === 'touch' ? BUSY_WEEK : RHYTHM[lid] || RHYTHM.recent);
-/* rhythmBars (HomeScreen.kt, 2026-10-08): every bar's top and height in the 48px column, and its rim
-   and ring. The busiest day sets the scale with 25% headroom; each bar wants its natural height or
-   the 14px floor (an even split on a day of four or more). A day whose bars fit is drawn as they
-   are; one that would not is fitted: each bar keeps a least height and the rest is shared by how
-   much more each wanted, so the column is exactly full, no call loses its bar, and a longer call
-   is never shorter than a shorter one. The rim and ring are whole down to 11px, then thin with
-   the bar. Until 2026-10-08 a short call after a long one was squeezed to its rim, and a third
-   could get no bar at all. */
-function rhythmBars(days) {
-  const AREA = 48, GAP = 3, MIN = 14, LEAST_MARK = 11, RIM = 3, RING = 1.5;
-  const busiest = Math.max(0, ...days.map((d) => d.reduce((a, c) => a + c.m, 0)));
-  const scale = Math.max(1, busiest) * 1.25;
+/* rhythmSegments (HomeScreen.kt, HOME-15, 2026-12-08): the widths of one day's segments, one per
+   call in the day's order. The week's busiest day fills its track; every other day is in
+   proportion. A segment is at least 8px (an even share on a day too full for that), and a day
+   whose floors would overrun the track is fitted: each keeps a least width and the rest is shared
+   by how much more each wanted, so the track is never overrun, every call keeps a segment, and a
+   longer call is never shorter than a shorter one. Gaps take at most half the track. Widths are
+   worked out on a nominal 280px track (Home's on this 393px phone) and drawn as percentages.
+   Until HOME-15 this was rhythmBars: stacked bars in a 48px column per day. */
+const RH_TRACK = 280;
+function rhythmSegments(days) {
+  const GAP = 3, LEAST = 8, W = RH_TRACK;
+  const busiest = Math.max(1, ...days.map((d) => d.reduce((a, c) => a + c.m, 0)));
   return days.map((calls) => {
     const n = calls.length;
-    if (!n) return [];
-    const gap = n === 1 ? 0 : Math.min(GAP, AREA / 2 / (n - 1));
-    const budget = AREA - gap * (n - 1);
-    const floor = Math.min(MIN, budget / n);
-    const wanted = calls.map((c) => Math.max(floor, Math.min(1, c.m / scale) * AREA));
-    const sum = wanted.reduce((a, b) => a + b, 0);
-    let heights = wanted;
-    if (sum > budget) {
-      const least = Math.min(floor, budget / (n + 1));
-      const room = budget - least * n;
-      const excess = sum - least * n;
-      heights = wanted.map((w) => least + ((w - least) * room) / excess);
-    }
-    let top = Math.max(0, AREA - heights.reduce((a, b) => a + b, 0) - gap * (n - 1));
-    return heights.map((h) => {
-      const mark = Math.min(1, h / LEAST_MARK);
-      const bar = { top, height: h, rim: RIM * mark, ring: RING * mark };
-      top += h + gap;
-      return bar;
-    });
+    if (!n) return { gap: 0, widths: [] };
+    const gap = n === 1 ? 0 : Math.min(GAP, W / 2 / (n - 1));
+    const budget = W - gap * (n - 1);
+    const floor = Math.min(LEAST, budget / n);
+    const wanted = calls.map((c) => Math.max(floor, Math.min(1, c.m / busiest) * budget));
+    const sum = wanted.reduce((x, y) => x + y, 0);
+    if (sum <= budget) return { gap, widths: wanted };
+    const keep = Math.min(floor, budget / (n + 1));
+    const room = budget - keep * n;
+    const excess = sum - keep * n;
+    return { gap, widths: wanted.map((w) => keep + ((w - keep) * room) / excess) };
   });
 }
 /* HOME-13: the weeks before, for the Week screen's arrows, newest first after RHYTHM's this week.
@@ -1745,23 +1741,37 @@ ACT.finishOnboarding = () => { go('S10', 'default', null, { reset: true }); retu
 
 /* ════════ Daily loop ════════ */
 
-function rhythmStrip(lid, live) {
+function rhythmStrip(lid) {
   const days = stripDays(lid);
-  const fitted = rhythmBars(days);
-  const cols = days.map((calls, i) => {
-    const bars = calls.map((c, j) => { const b = fitted[i][j]; return `<div class="rh-bar${c.d === 'in' ? ' in' : ''}" style="top:${b.top.toFixed(2)}px;height:${b.height.toFixed(2)}px;border-width:${b.rim.toFixed(2)}px;box-shadow:inset 0 0 0 ${b.ring.toFixed(2)}px var(--dir-sep);background:var(--p-${P[c.p].tone}-bar)"></div>`; }).join('');
-    const inner = `<div class="rh-col">${calls.length ? bars : '<div class="rh-dot"></div>'}</div><div class="rh-l${i === 6 ? ' today' : ''}">${DAYS[i]}</div>`;
-    return calls.length && live !== false
-      ? `<button class="rh-day has" ${A.st('day', lid + ':' + i)} aria-label="See this day">${inner}</button>`
-      : `<div class="rh-day">${inner}</div>`;
+  const fitted = rhythmSegments(days);
+  const pct = (v) => ((v / RH_TRACK) * 100).toFixed(3) + '%';
+  const rows = days.map((calls, i) => {
+    let x = 0;
+    const segs = calls.map((c, j) => {
+      const w = fitted[i].widths[j];
+      const seg = `<div class="rh-seg${c.d === 'in' ? ' in' : ''}" style="left:${pct(x)};width:${pct(w)}"></div>`;
+      x += w + fitted[i].gap;
+      return seg;
+    }).join('');
+    // One node per day, named by the whole day, as TalkBack hears it; not a button since HOME-15.
+    const out = calls.filter((c) => c.d === 'out').length, inn = calls.length - out;
+    const said = calls.length
+      ? `${dayTitle(0, i)}, ${calls.length === 1 ? '1 call' : calls.length + ' calls'}. ${[out ? `You called ${out}` : '', inn ? `They called ${inn}` : ''].filter(Boolean).join(' · ')}.`
+      : `${dayTitle(0, i)}, No calls`;
+    return `<div class="rh-row" role="img" aria-label="${esc(said)}"><span class="rh-l${i === 6 ? ' today' : ''}">${STRIP_LABELS[i]}</span><div class="rh-track">${segs}</div></div>`;
   }).join('');
   // HOME-13: the line that said "Last 7 days" is the way into the Week screen, the key beside it.
-  return `<div class="rh-head"><button class="see-week" ${A.go('S12', null, lid)}>See your week${ic('caret-right')}</button>${legendHtml()}</div><div class="rh-days">${cols}</div>`;
+  // HOME-15: a tap anywhere on the rows opens it too.
+  return `<div class="rh-head"><button class="see-week" ${A.go('S12', null, lid)}>See your week${ic('caret-right')}</button>${segLegendHtml()}</div><div class="rh-rows" ${A.go('S12', null, lid)}>${rows}</div>`;
 }
-// The strip's two-swatch key, the same on Home and the Week screen (DirectionLegend).
+// HOME-15: the rows' labels, the seven days ending today (Sunday 4 October): "Mon 28" to "Today".
+const STRIP_LABELS = ['Mon 28', 'Tue 29', 'Wed 30', 'Thu 1', 'Fri 2', 'Sat 3', 'Today'];
+// HOME-15: Home's key, each swatch a short segment (SegmentLegend).
+const segLegendHtml = () => '<span class="lg" aria-label="Bar colors show direction: one color for calls you made, another for calls you received"><span><span class="seg-sw"></span>You</span><span><span class="seg-sw in"></span>Them</span></span>';
+// The Week screen's two-swatch key, the rimmed block itself (DirectionLegend); Home's is segLegendHtml since HOME-15.
 const legendHtml = () => '<span class="lg"><span><span class="sw"></span>You</span><span><span class="sw in"></span>Them</span></span>';
-/* HOME-8's day sheet, shared by Home's strip and the Week screen. Opened from Home it ends in
-   "See the whole week" (HOME-13); the Week screen opens it without, as it is already there.
+/* HOME-8's day sheet. Since HOME-15 (2026-12-08) only the Week screen opens it, without "See the
+   whole week"; until then Home's strip opened it too, ending in that link (HOME-13).
    `rowAttrs` lets the Week screen close the sheet before a row opens the person. A row says
    which way in words ("You called · 12 min · 4:30pm") and in the avatar's rim, the strip's own
    mark; the pink or teal phone glyph at its end went on 2026-10-08 (rules.md Design 9). */
@@ -1820,10 +1830,10 @@ screen({
   id: 'S10', group: 'loop', name: 'Home', route: 'home',
   spec: 'features/page-views/home.md', code: 'ui/screens/home/HomeScreen.kt',
   purpose: 'The front door: every list, who is next on each, the last week at a glance, and the calls still waiting for a note.',
-  owes: ['A calm date header, no count of people "due" (HOME-6)', 'The calls waiting for a note, under the date: one as a card ("You called Kai", "14 min · 14 minutes ago", Add a note, Dismiss); two or more as a pile ("3 calls to write about") that opens into rows, with "Dismiss all" (HOME-14, NOTE-05)', 'Every active list as a card: its name and size ("12 people", "No one yet") on a compact row of its own, in the card\'s band colour, with no glyph after a smart list\'s name (HOME-5, rules.md Design 9), then its "Next up" person ("Spoke 3 weeks ago", "No calls yet"), with no call button: a tap on the card opens its deck, where Call is (HOME-9, 2026-10-08)', 'A 7-day rhythm strip per list, headed "See your week" with the You and Them key beside it; tap a day to see who, each row saying which way in words and in the avatar\'s rim ("You called · 12 min · 4:30pm"), with no phone glyph at its end (rules.md Design 9, 2026-10-08), and "See the whole week" at the foot of that sheet (HOME-8, HOME-13)', 'On a busy day the calls share the day\'s column: each keeps a bar with its outline and some of the person\'s colour, none is pushed out, and a longer call still stands taller (HOME-7, rhythmBars)', 'New list in one tap, opening New list step by step; Create comes back here with "Created {name}." and the new card last (LIST-28)', 'Search, Lists, and Settings in the app bar', '"Orbit couldn\'t load your lists" with Try again if reading fails (HOME-10)'],
+  owes: ['A calm date header, no count of people "due" (HOME-6)', 'The calls waiting for a note, under the date: one as a card ("You called Kai", "14 min · 14 minutes ago", Add a note, Dismiss); two or more as a pile ("3 calls to write about") that opens into rows, with "Dismiss all" (HOME-14, NOTE-05)', 'Every active list as a card: its name and size ("12 people", "No one yet") on a compact row of its own, in the card\'s band colour, with no glyph after a smart list\'s name (HOME-5, rules.md Design 9), then its "Next up" person ("Spoke 3 weeks ago", "No calls yet"), with no call button: a tap on the card opens its deck, where Call is (HOME-9, 2026-10-08)', 'A 7-day rhythm strip per list, headed "See your week" with the You and Them key beside it: seven rows, "Mon 28" to "Today", today in ink and SemiBold, never the accent; each call a segment on its day\'s track, pink if you called and teal if they did, as long as it ran against the week\'s busiest day; no counts (HOME-15, 2026-12-08)', 'A tap on the rows opens the list\'s Week screen, as "See your week" does; no day is a tap target of its own (a row is 24dp), and Home opens no day sheet (HOME-15)', 'On a busy day every call keeps a segment of at least 8dp, the track is never overrun, and a longer call is never shorter (HOME-15, rhythmSegments)', 'New list in one tap, opening New list step by step; Create comes back here with "Created {name}." and the new card last (LIST-28)', 'Search, Lists, and Settings in the app bar', '"Orbit couldn\'t load your lists" with Try again if reading fails (HOME-10)'],
   drift: null,
-  states: [['default', 'Lists'], ['busy', 'Busy days on the strip'], ['one', 'A call waiting for a note'], ['pile', 'Three calls waiting (a pile)'], ['pileopen', 'The pile, open'], ['quick', 'Long-press a list', 'overlay'], ['delete', 'Delete this list?', 'overlay'], ['day', 'A day on the strip', 'overlay'], ['empty', 'No lists yet']],
-  to: [['S11', 'Tap a list card'], ['S12', '"See your week" on a strip, or "See the whole week" on a day\'s sheet'], ['S22', 'Search icon'], ['S30', 'Lists icon'], ['S33', 'New list, or Create your first list'], ['S40', 'Settings icon'], ['S23', 'A call waiting for a note: Add a note'], ['S32', 'Long-press: Add people'], ['S31', 'Long-press: List settings']],
+  states: [['default', 'Lists'], ['busy', 'Busy days on the strip'], ['one', 'A call waiting for a note'], ['pile', 'Three calls waiting (a pile)'], ['pileopen', 'The pile, open'], ['quick', 'Long-press a list', 'overlay'], ['delete', 'Delete this list?', 'overlay'], ['empty', 'No lists yet']],
+  to: [['S11', 'Tap a list card'], ['S12', '"See your week" on a strip, or a tap on its rows'], ['S22', 'Search icon'], ['S30', 'Lists icon'], ['S33', 'New list, or Create your first list'], ['S40', 'Settings icon'], ['S23', 'A call waiting for a note: Add a note'], ['S32', 'Long-press: Add people'], ['S31', 'Long-press: List settings']],
   // The waiting states follow a call with Kai just now, so In touch has already moved past him.
   // "Busy days" draws In touch's strip from a week with three crowded days (HomeContentBusyDaysPreview).
   prep(st) {
@@ -1856,12 +1866,6 @@ screen({
     }
     if (st === 'delete') {
       layer = dialog(`<div class="dt">Delete this list?</div><div class="db">This removes the list. People stay in your contacts.</div><div class="da"><button class="btn text" style="color:var(--fg-muted)" ${A.st('default')}>Keep</button><button class="btn outline sm danger" ${A.st('default')} ${A.snack('List deleted.', 'Undo')}>Delete</button></div>`);
-    }
-    if (st === 'day') {
-      const [lid, di] = String(p || 'touch:6').split(':');
-      const calls = stripDays(L[lid] ? lid : 'touch')[+di] || [];
-      // Every day the strip shows is in this week, so "See the whole week" opens it there.
-      layer = daySheet(calls, dayTitle(0, +di), { seeWeek: A.go('S12', null, L[lid] ? lid : 'touch'), closeSt: D.busyStrip ? 'busy' : 'default' });
     }
     return view({
       bar,
@@ -4053,15 +4057,15 @@ const FLOWS = [
     ] },
   { id: 'F12', name: 'Look back over a list\'s week', why: 'From the strip on Home to the Week screen and back through earlier weeks (HOME-13).',
     steps: [
-      { id: 'S10', say: 'Each list\'s strip is headed "See your week", with the You and Them key beside it.', tap: '.lc [data-go="S12"]' },
+      { id: 'S10', say: 'Each list\'s strip is seven rows, today last, a segment per call, headed "See your week" with the You and Them key beside it.', tap: '.lc .see-week' },
       { id: 'S12', p: 'touch', say: 'This week: the strip\'s seven days as a calendar, midnight at the top. Each call sits at its start time, as tall as it lasted above a 21-minute floor, in the person\'s colour with the strip\'s outline; only a call of about 43 minutes or more, where the whole name label fits, shows the first name. It opens just above the week\'s earliest call.', tap: '[aria-label="Previous week"]' },
       { id: 'S12', st: 'earlier', p: 'touch', say: 'An earlier week, by its dates. Calls close together sit side by side (Saturday 26). A sideways swipe on the chart steps weeks too. Tap a day for its calls.', tap: '.wk-day[data-arg="5"]', do: () => { D.weekBack = 1; } },
       { id: 'S12', st: 'day', p: 'touch', say: 'A day opens the strip\'s own sheet, here without "See the whole week". A row, like a block, opens the person.', tap: '.sheet [data-go="S20"]', do: () => { D.weekBack = 1; D.weekDay = 5; } },
       { id: 'S20', p: 'priya', from: ['S10', 'S12'], say: 'Back returns to the Week screen, on the same week.', tap: '.ab [data-back]', do: () => { D.weekBack = 1; D.weekDay = null; S.stack.forEach((e) => { if (e.id === 'S12') { e.st = 'earlier'; e.p = 'touch'; } }); } },
       { id: 'S12', st: 'earlier', p: 'touch', say: '"This week" beside the key comes back to the strip\'s seven days.', tap: '[data-act="weekStep"][data-arg="this"]', do: () => { D.weekBack = 1; } },
       { id: 'S12', p: 'touch', say: 'This week again. Next week is off here, and Previous week stops at the week of the list\'s first call. Back goes Home.', tap: '.ab [data-back]' },
-      { id: 'S10', st: 'day', p: 'touch:4', say: 'On Home, a day\'s sheet ends in "See the whole week".', tap: '.sheet [data-go="S12"]' },
-      { id: 'S12', p: 'touch', say: 'It opens the same screen, always on this week.' },
+      { id: 'S10', say: 'On Home, a tap anywhere on a strip\'s rows does what "See your week" does.', tap: '.lc .rh-rows' },
+      { id: 'S12', p: 'touch', say: 'It opens the same screen, always on this week. Home opens no day sheet: a day\'s calls are a tap away here.' },
     ] },
   { id: 'F13', name: 'Log a conversation Orbit could not see', why: 'Dinner yesterday, not a call: Log a connection on the card, in the sheet Contact detail uses, and the deck moves on (CARD-10).',
     steps: [

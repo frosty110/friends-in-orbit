@@ -4,11 +4,16 @@
 
 **Prototype:** [`prototype/index.html`](prototype/index.html). One self-contained file; open it in any browser. No build step, no server.
 
-**Published copy:** https://claude.ai/artifact/XVatbjrA7kJ2VzvvwkWimp (private to its owner until shared). Notes left there are saved to the page. Last synced with this file on 2026-12-08 (`f23c0fa`); [ARTIFACTS.md](../../ARTIFACTS.md) tracks it.
+**Published copy:** https://claude.ai/artifact/XVatbjrA7kJ2VzvvwkWimp (private to its owner until shared). Notes left there are saved to the page. Last synced with this file on 2026-12-08, with the HOME-15 week row; [ARTIFACTS.md](../../ARTIFACTS.md) tracks it.
 
 **Bugs found while building it:** [findings.md](findings.md) lists 14, from smart lists that never surface anyone to an indefinite pause that cannot be undone. All 14 were fixed on 2026-10-05 (B14 in part), and the prototype now shows the fixed behaviour. Each bug still shows on its screen in the prototype's side panel, marked fixed, with what changed.
 
 **Built from:** the string resources (`android/app/src/main/res/values/strings_*.xml`) and the Compose source at commit `ce41756` (2026-10-08), screen by screen; first built from `15b6bfb` (2026-10-04), re-derived on 2026-10-05, again on 2026-10-07 as the app took the owner's review ([owner-review-2026-10-07.md](owner-review-2026-10-07.md)): the first round at `12df9c7`, then the Week screen at `80a4ab6`, then the step-by-step New list at `7f38fe1`, then the card at `e1e21a3`, then the Contact detail schedule and the note page's withdrawn notification at `cb23e87`; and on 2026-10-08 for main's PR #14 (merged into this branch in `d4d3b61`: the number wheel, [ADR 0011](../../features/_foundations/ADRs/0011-number-wheel-for-day-and-count-settings.md), and the one text field, [ADR 0012](../../features/_foundations/ADRs/0012-text-fields-stay-in-place-above-the-keyboard.md)) and the audit fixes merged from `5e0ab55` to `ce41756`; then, later that day, the retirement of Time of day for one nudge-timing section (LIST-25), and the owner's third pass (the card, Home's card, Lists' chip and the picker's ignored toggle); and last, the no-badges pass ([rules.md](../../features/_foundations/rules.md) Design 9), with the owner's call on the call-direction icons; and on 2026-11-10 for the owner's answer on how far Later and Sooner move someone, and for "Ignored · " in one person's call log. Copy is verbatim from the strings; the no-badges pass's and the 2026-11-10 pass's are the behaviour and copy decided for the app changes made alongside them.
+
+The 2026-12-08 pass draws Home's new week row, the alternative design the owner sketched (`vision/00-home/week-row-alternatives.md`, option I, in PR #21), as built in PR #21 (`73d38ec`, HOME-15; that PR was open, not merged, when this was drawn):
+
+- **Home (S10):** each list's strip is seven rows, "Mon 28" to "Today", today in ink and SemiBold, never the accent. Each call is a segment on its day's track, pink if you called and teal if they did, with no rim, ring or person tone, as long as it ran against the week's busiest day, at least 8dp, and fitted on a crowded day so every call keeps a segment (`rhythmSegments`; the "Busy days on the strip" state shows it). No counts. The key is two short segments. A tap anywhere on the rows opens the Week screen, as "See your week" does; the "A day on the strip" state is gone, since Home opens no day sheet.
+- **F12** ends on that tap instead of the day sheet's "See the whole week".
 
 The 2026-11-10 pass closes the last open loops of the owner's review:
 
@@ -191,7 +196,7 @@ flowchart LR
 ```mermaid
 flowchart TD
   S10[S10 Home] -->|tap a list| S11[S11 Card view]
-  S10 -->|See your week, See the whole week| S12[S12 Your week]
+  S10 -->|See your week, or a tap on the strip| S12[S12 Your week]
   S12 -->|a block, a day's row| S20
   S10 -->|Call on Next up| S53[S53 Phone app]
   S10 -->|search icon| S22[S22 Search]
@@ -297,11 +302,11 @@ On S30 a row tap opens that list's cards (LIST-23); List settings is in the row 
 4. With Orbit open on the card that placed a call, the same notification can be tapped from the shade (S54, "In the shade"): Orbit comes back to the deck as the card would open the page itself, and one page opens over the deck, not two. Once a call's page has opened, the card never opens it by itself again (NOTE-04).
 
 **F12. Look back over a list's week.** From the strip on Home to the Week screen and back through earlier weeks (HOME-13).
-1. S10: each list's strip is headed "See your week", with the You and Them key beside it.
-2. S12 opens on this week, the strip's seven days as a calendar from midnight to midnight, scrolled just above the earliest call. Each call is a block at its start time, as tall as it lasted above a 21-minute floor (the day's sheet gives each length), in the person's colour with the strip's outline; a call of about 43 minutes or more shows the first name, and no other block names anyone. Today's head is in ink and heavier type; nothing is in the accent.
+1. S10: each list's strip is seven rows, today last, a segment per call (HOME-15), headed "See your week" with the You and Them key beside it.
+2. S12 opens on this week, the strip's seven days as a calendar from midnight to midnight, scrolled just above the earliest call. Each call is a block at its start time, as tall as it lasted above a 21-minute floor (the day's sheet gives each length), in the person's colour with a direction outline; a call of about 43 minutes or more shows the first name, and no other block names anyone. Today's head is in ink and heavier type; nothing is in the accent.
 3. "Previous week" shows "21 Sep to 27 Sep", with "This week" beside the key to come back; a sideways swipe on the chart does the same. Calls close together sit side by side. Previous week stops at the week of the list's first call, and Next week is off on this week.
 4. A day opens the strip's own sheet, without "See the whole week"; a row, like a block, opens the person, and Back returns to the same week.
-5. On Home, a day's sheet ends in "See the whole week", which opens S12 on this week too.
+5. On Home, a tap anywhere on a strip's rows opens S12 on this week too. Home opens no day sheet since HOME-15; a day's calls are on S12.
 
 **F13. Log a conversation Orbit could not see.** Dinner yesterday, not a call (CARD-10).
 1. S11: "Log a connection" sits beside "Open details" under the card, in the same quiet style.
