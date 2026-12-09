@@ -1026,22 +1026,19 @@ private fun DayRow(
                     },
                     modifier = Modifier.fillMaxWidth().height(RHYTHM_SEGMENT_HEIGHT),
                 ) { measurables, constraints ->
-                    val widths = rhythmSegments(
+                    val segments = rhythmSegments(
                         seconds = seconds,
                         busiest = busiest,
                         width = constraints.maxWidth.toFloat(),
                         gap = RHYTHM_SEGMENT_GAP.toPx(),
                         least = RHYTHM_SEGMENT_MIN.toPx(),
                     )
-                    // Each edge is rounded to a pixel once, so the segments
-                    // and gaps never overrun the track.
-                    var x = 0f
-                    val edges = widths.map { w ->
-                        val start = x.roundToInt()
-                        x += w
-                        val end = x.roundToInt()
-                        x += RHYTHM_SEGMENT_GAP.toPx()
-                        start to end
+                    // Placed at the offsets the helper fitted, never by adding
+                    // the full gap here: on a crowded day it narrows the gap,
+                    // and a 3dp step pushed the last calls off the track.
+                    // Each edge is rounded to a pixel once.
+                    val edges = segments.map { seg ->
+                        seg.start.roundToInt() to (seg.start + seg.width).roundToInt()
                     }
                     val placeables = measurables.mapIndexed { i, m ->
                         val (start, end) = edges[i]
@@ -1120,9 +1117,16 @@ private fun CreateListTile(label: String, onClick: () -> Unit) {
     }
 }
 
+/** One call's segment on a day's track, in the units of the track's width:
+ *  where it starts and how wide it is. */
+@Immutable
+internal data class RhythmSegment(val start: Float, val width: Float)
+
 /**
- * HOME-15: the widths of one day's segments, in the units of [width], one per
- * call in the day's order, from each call's length in seconds ([seconds]).
+ * HOME-15: one day's segments, in the units of [width], one per call in the
+ * day's order, from each call's length in seconds ([seconds]). Each carries
+ * its own start, so a caller places it there: the gap is narrowed on a
+ * crowded day, and a caller stepping by the full [gap] overran the track.
  *
  * The scale is the week's busiest day ([busiest], its calls' seconds summed):
  * that day's segments and gaps fill the track exactly. Each segment is at
@@ -1140,19 +1144,28 @@ internal fun rhythmSegments(
     width: Float,
     gap: Float,
     least: Float,
-): List<Float> {
+): List<RhythmSegment> {
     val n = seconds.size
-    if (n == 0 || width <= 0f) return List(n) { 0f }
+    if (n == 0 || width <= 0f) return List(n) { RhythmSegment(0f, 0f) }
     val g = if (n == 1) 0f else minOf(gap, width / 2f / (n - 1))
     val budget = width - g * (n - 1)
     val floor = minOf(least, budget / n)
     val scale = busiest.coerceAtLeast(1L).toFloat()
     val wanted = seconds.map { s -> maxOf(floor, (s / scale).coerceIn(0f, 1f) * budget) }
-    if (wanted.sum() <= budget) return wanted
-    val keep = minOf(floor, budget / (n + 1))
-    val room = budget - keep * n
-    val excess = wanted.sum() - keep * n
-    return wanted.map { w -> keep + (w - keep) * room / excess }
+    val widths = if (wanted.sum() <= budget) {
+        wanted
+    } else {
+        val keep = minOf(floor, budget / (n + 1))
+        val room = budget - keep * n
+        val excess = wanted.sum() - keep * n
+        wanted.map { w -> keep + (w - keep) * room / excess }
+    }
+    var x = 0f
+    return widths.map { w ->
+        val seg = RhythmSegment(start = x, width = w)
+        x += w + g
+        seg
+    }
 }
 
 // HOME-15: a row's least height and the gap between rows (the label sets the

@@ -20,10 +20,16 @@ class RhythmSegmentsTest {
 
     private fun minutes(vararg m: Int): List<Int> = m.map { it * 60 }
 
-    private fun segments(seconds: List<Int>, busiest: List<Int>): List<Float> =
+    private fun placed(seconds: List<Int>, busiest: List<Int>): List<RhythmSegment> =
         rhythmSegments(seconds, busiest.sumOf { it.toLong() }, width, gap, least)
 
+    private fun segments(seconds: List<Int>, busiest: List<Int>): List<Float> =
+        placed(seconds, busiest).map { it.width }
+
     private fun used(widths: List<Float>): Float = widths.sum() + gap * (widths.size - 1).coerceAtLeast(0)
+
+    /** Where the last segment ends, as the layout places it. */
+    private fun end(day: List<RhythmSegment>): Float = day.last().let { it.start + it.width }
 
     @Test
     fun `the busiest day fills its row exactly`() {
@@ -60,6 +66,27 @@ class RhythmSegmentsTest {
         assertEquals(40, day.size)
         assertTrue(day.all { it > 0f }, "no call loses its segment: $day")
         assertTrue(used(day) <= width + eps, "the row is not overrun: ${used(day)}")
+    }
+
+    // Found in review (2026-12-09): with 50 calls the helper narrowed the gap
+    // to about 2.45 units but the layout stepped by the full 3, so the
+    // segments ran to about 267 of 240 and the last five fell off the track.
+    // The helper now returns each segment's start, and the layout uses it.
+    @Test
+    fun `a crowded day keeps its segments inside the track, gaps and all`() {
+        val calls = List(50) { 3 * 60 }
+        val day = placed(calls, calls)
+        assertTrue(end(day) <= width + eps, "the last segment ends inside the track: ${end(day)}")
+        day.zipWithNext { a, b ->
+            assertTrue(b.start >= a.start + a.width - eps, "no segment overlaps the one before it")
+        }
+        assertTrue(day.all { it.width > 0f }, "every call keeps a segment")
+    }
+
+    @Test
+    fun `the busiest day's last segment ends on the track's end`() {
+        val busiest = minutes(40, 5, 10)
+        assertEquals(width, end(placed(busiest, busiest)), eps)
     }
 
     @Test
