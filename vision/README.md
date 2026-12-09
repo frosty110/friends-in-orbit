@@ -21,9 +21,11 @@ The through-line across most suggestions here: **today the app gives you logisti
 ```
 vision/
 ├── README.md            ← you are here: how to use this, the index, the conventions
+├── index.html           ← docsify entry: open it over http to read vision/ as a site
 ├── _sidebar.md          ← docsify nav
 ├── _prototype/
 │   └── theme.css        ← shared design tokens, imported by every page prototype
+├── boards/              ← one design board per screen: every picture, prototype and open design move for it
 ├── flows/               ← every screen and journey as one clickable prototype
 │   ├── flows.md         ← screen IDs, flow maps, journeys, docs-vs-code gaps
 │   └── prototype/index.html
@@ -40,8 +42,9 @@ vision/
 │   ├── 01-card-view.md
 │   └── actual-card-view.png …
 ├── …                    ← 02-contact-detail … 12-widgets, same shape
-└── 99-cross-cutting/    ← system-wide moves that aren't tied to one screen
-    └── 99-cross-cutting.md
+├── 99-cross-cutting/    ← system-wide moves that aren't tied to one screen
+│   └── 99-cross-cutting.md
+└── before-after/        ← UX pass renders, before and after, with a README
 ```
 
 ### Folder & image conventions
@@ -79,7 +82,9 @@ Status is about *sequencing and confidence*, not priority ranking. A "Later" can
 
 ## Index
 
-**Reviewing how the app flows?** Start with [Flows](./flows/flows.md): all 24 screens and 10 journeys as a clickable prototype built from the current code, with a stable ID per screen so feedback can name exactly what it is about.
+**Reviewing how the app flows?** Start with [Flows](./flows/flows.md): all 28 screens and 13 journeys as a clickable prototype built from the current code, with a stable ID per screen so feedback can name exactly what it is about.
+
+**Looking at one screen?** Its [design board](./boards/README.md) gathers every render, prototype, shared component and open design move for it on one page, and says which pictures have drifted from the app.
 
 **Judging UX quality?** [ux-rubric.md](./ux-rubric.md) defines what world class means for Orbit, scores the app today against it, and lays out the plan to get there.
 
@@ -97,7 +102,7 @@ Status is about *sequencing and confidence*, not priority ranking. A "Later" can
 | 09 | [Pickers](./09-pickers/09-pickers.md) | Add the right people fast; file a person into lists | Smart "people you call but haven't filed" (`PICK-2`) | Next |
 | 10 | [Settings](./10-settings/10-settings.md) | Trust and control: appearance, permissions, sync, privacy | Privacy promise said out loud: done. Next: a global quiet-hours summary (`SETTINGS-2`) | Done; `SETTINGS-2` Later |
 | 11 | [Onboarding](./11-onboarding/11-onboarding.md) | Earn trust, get permissions, leave with one real list | Carry "context" into the preview (`ONB-1`) | Next |
-| 12 | [Widgets](./12-widgets/12-widgets.md) | The loop without opening the app | Context on the larger widget (`WIDGET-3`); acting from the widget declined | Later |
+| 12 | [Widgets](./12-widgets/12-widgets.md) | The loop without opening the app | A widget per list, names optional: shipped 2026-11-09 (`WIDGET-4`). Next: context on the larger widget (`WIDGET-3`); acting from the widget declined | Shipped; `WIDGET-3` Later |
 | 99 | [Cross-cutting](./99-cross-cutting/99-cross-cutting.md) | System-wide moves | Warm dropdowns and one vocabulary shipped; display names (`X-3`) | Shipped; `X-3` Next |
 
 ---
@@ -134,8 +139,8 @@ Keep the suggestion's ID through that journey so the lineage stays traceable (`C
 - **No real data.** Every image is synthetic by construction: the gallery's previews use fixture names (Avery Quinn, Sam Patel, Kai), and the June captures came from a device seeded with 12 fictional personas and `+1…555…` numbers via `android/scripts/seed-avd.py`. Nothing here surfaces a real contact.
 - **This is a living document.** When a screen changes materially, refresh its render (`-Pscreenshots`, copy the light 411dp PNG) and its **Today** section (dated "as of"), and mark any shipped suggestion as shipped in place with the commit, as the files do now. Stale "today" is worse than no doc.
 - **Relationship to other dirs:**
-  - `.review/` — the dated screenshot timeline + design-compliance scoring. Operational, partly gitignored. Each page folder's `actual-*` images are a *curated, durable* subset of that, not a mirror.
-  - `.planning/sketches/` — ephemeral GSD sketch scratch (gitignored). A prototype graduates out of there into the relevant `vision/<page>/prototype/` once it's worth keeping; the `design-*` screenshots are captured from it.
+  - `.review/` — the dated screenshot timeline + design-compliance scoring. Operational, but tracked in git (nothing in `.gitignore` covers it). Each page folder's `actual-*` images are a *curated, durable* subset of that, not a mirror.
+  - `.planning/sketches/` — ephemeral GSD sketch scratch, tracked in git despite that (nothing in `.gitignore` covers it). A prototype graduates out of there into the relevant `vision/<page>/prototype/` once it's worth keeping; the `design-*` screenshots are captured from it.
   - `design/` — how the app looks (tokens, system). Vision defers to it.
   - `features/INDEX.md` — what's specified to build. Vision feeds it.
 

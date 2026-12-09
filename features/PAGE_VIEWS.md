@@ -6,7 +6,7 @@
 
 > Cross-cutting expectations that hold on every screen: warm, unhurried, sentence-case copy with no gamification; explicit empty states (never a blank screen, and never a false one while data loads: quiet chrome where the data is already cached, a quiet skeleton where the first read takes time); a failed read says so and offers Try again; destructive and bulk actions are undoable from a snackbar, and a write that fails says so; names, photos, list names, numbers and notes are masked when the app loses focus (the privacy curtain, PRIV-03); denied permissions degrade gracefully and never make a false claim ("Never called" is not said about someone Orbit cannot see); every gesture has a visible path; one accent element per screen (rules.md Design 5).
 
-Each page view lives in its own file under [`page-views/`](page-views/). When a screen is added, renamed or removed, add, rename or remove its file and update this index in the same commit.
+Each page view lives in its own file under [`page-views/`](page-views/). When a screen is added, renamed or removed, add, rename or remove its file and update this index in the same commit, and do the same for its design board in [`vision/boards/`](../vision/boards/README.md), which gathers the screen's pictures and prototypes.
 
 ---
 
