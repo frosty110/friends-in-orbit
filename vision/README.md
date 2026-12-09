@@ -25,6 +25,7 @@ vision/
 ├── _sidebar.md          ← docsify nav
 ├── _prototype/
 │   └── theme.css        ← shared design tokens, imported by every page prototype
+├── boards/              ← one design board per screen: every picture, prototype and open design move for it
 ├── flows/               ← every screen and journey as one clickable prototype
 │   ├── flows.md         ← screen IDs, flow maps, journeys, docs-vs-code gaps
 │   └── prototype/index.html
@@ -82,6 +83,8 @@ Status is about *sequencing and confidence*, not priority ranking. A "Later" can
 ## Index
 
 **Reviewing how the app flows?** Start with [Flows](./flows/flows.md): all 28 screens and 13 journeys as a clickable prototype built from the current code, with a stable ID per screen so feedback can name exactly what it is about.
+
+**Looking at one screen?** Its [design board](./boards/README.md) gathers every render, prototype, shared component and open design move for it on one page, and says which pictures have drifted from the app.
 
 **Judging UX quality?** [ux-rubric.md](./ux-rubric.md) defines what world class means for Orbit, scores the app today against it, and lays out the plan to get there.
 

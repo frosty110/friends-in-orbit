@@ -49,6 +49,7 @@ needs a build step.
 | Per-screen renders of the shipped app (`actual-*.png`) | `vision/<NN-page>/` | JVM preview gallery (`PreviewGalleryTest`); see [`vision/README.md`](vision/README.md), Provenance |
 | Home week row alternatives, options A to I (PR #21, not yet on `main`) | `vision/00-home/week-row-prototype/index.html`, `vision/00-home/week-row-alternatives.md` | Option I is what HOME-15 built |
 | Home redesign prototype and its shots (`design-*.png`) | [`vision/00-home/prototype/index.html`](vision/00-home/prototype/index.html) | Graduated from sketch 001 below |
+| Design boards: one page per screen gathering its renders, prototypes, parts and open design work | [`vision/boards/`](vision/boards/README.md) | Links into the rows above; no pictures of its own |
 | Before and after pairs from the UX pass | [`vision/before-after/`](vision/before-after/README.md) | JVM gallery renders at `df3b41b` and `2cf083b` |
 
 ### Design system
