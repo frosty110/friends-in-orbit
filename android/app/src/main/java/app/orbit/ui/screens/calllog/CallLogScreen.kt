@@ -81,8 +81,9 @@ import app.orbit.ui.util.formatDuration
  *     the VM), as [SectionLabel] headings so TalkBack can jump between days.
  *   - **Wall-clock time per row**: "4:30pm" at the row's end; duration
  *     stays in the subtitle. The day itself is carried by the section header.
- *   - **The kind in words, and no glyph for it.** Everyone's log ends a row's
- *     second line with "Outgoing", "Incoming", "Logged" or "Attempted"; one
+ *   - **The kind in words, and no glyph for it.** Everyone's log starts a row's
+ *     second line with "Outgoing", "Incoming", "Logged" or "Attempted"
+ *     (after "Ignored"; LOG-06, it ended the line until 2026-12-17); one
  *     person's log titles the row "You called", "Sam called", "You logged a
  *     connection" or "You tried to reach them". Until 2026-10-08 an 18dp
  *     direction icon sat above the time in everyone's log, and a 44dp circle
@@ -120,7 +121,7 @@ import app.orbit.ui.util.formatDuration
  *   - avatar 50% opacity
  *   - name in fgSubtle (vs fg), and nothing added to it
  *   - "Ignored" as the first segment of the second line, in everyone's log
- *     ("Ignored · from Inner orbit · 12 min · Outgoing") and in one person's
+ *     ("Ignored · Outgoing · 12 min", LOG-06) and in one person's
  *     ("Ignored · 12 min", or "Ignored" alone on a row with no length). Until
  *     2026-10-08 the name carried an "(ignored)" suffix, a tag on the title
  *     (rules.md Design 9). Greying alone would leave colour as the only
@@ -131,7 +132,7 @@ import app.orbit.ui.util.formatDuration
  *
  * Privacy curtain (PRIV-03 carry-forward): when [LocalPrivacyCurtain] is true
  * the display name (rows and title) renders as the literal "Contact", the
- * avatar drops its photo, and the "from {list}" context is left out, since
+ * avatar drops its photo, and the "On {list}" context is left out, since
  * list names are masked everywhere else too (PRIV-03,
  * components_curtain_list).
  *
@@ -351,6 +352,16 @@ private fun ReadyList(
     onCallAgain: (String) -> Unit,
     onShowMore: () -> Unit,
 ) {
+    // A list's name says something only when the rows differ in it: with
+    // every call on "Book club", "from Book club" on every row was the same
+    // words fifty times (design-principles.md, "Every word is a cost"), and
+    // it pushed the direction onto a third line. "No list" counts as a
+    // difference, so a log of one list's calls and calls with people on
+    // none still says which rows are on it (LOG-06). Worked out over the rows
+    // shown, so a filter that leaves one list's calls drops the name.
+    val namesLists = remember(sections) {
+        sections.flatMap { it.rows }.map { it.listName.trim() }.distinct().size > 1
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = OrbitTheme.spacing.x2),
@@ -367,6 +378,7 @@ private fun ReadyList(
                 CallLogRowComposable(
                     row = row,
                     personName = personName,
+                    namesList = namesLists,
                     onOpen = { onOpenContact(row.contactId, row.callEventId) },
                     onCallAgain = { onCallAgain(row.phone) },
                 )
@@ -438,6 +450,7 @@ private fun CallLogKind.directionWord(): Int = when (this) {
 @Composable
 private fun CallLogRowComposable(
     row: CallLogRow,
+    namesList: Boolean,
     personName: String?,
     onOpen: () -> Unit,
     onCallAgain: () -> Unit,
@@ -504,8 +517,8 @@ private fun CallLogRowComposable(
                     text = if (onePerson) row.kind.personTitle(firstName(personName.orEmpty())) else displayName,
                     style = OrbitTheme.type.body.copy(color = nameColor),
                 )
-                val fromList = if (row.listName.isNotBlank()) {
-                    stringResource(R.string.calllog_from_list, row.listName)
+                val onList = if (row.listName.isNotBlank()) {
+                    stringResource(R.string.calllog_on_list, row.listName)
                 } else {
                     null
                 }
@@ -519,14 +532,17 @@ private fun CallLogRowComposable(
                     // the only sign there and colour carried it alone (UX rubric
                     // D8). A row there with no length says the word by itself.
                     if (row.isIgnored) add(ignoredWord)
-                    // List names are masked under the curtain (PRIV-03,
-                    // components_curtain_list), and in the one-person log
-                    // every row would repeat it.
-                    if (!onePerson && !curtain && fromList != null) add(fromList)
+                    // Which way, then how long: "Incoming · 11 min", the order
+                    // a person's own page uses for the same call (LOG-06).
+                    if (!onePerson) add(directionWord)
                     // None for manual events (user-logged connections): their
                     // subtitle reads "Logged" via the direction word instead.
                     if (duration != null) add(duration)
-                    if (!onePerson) add(directionWord)
+                    // List names are masked under the curtain (PRIV-03,
+                    // components_curtain_list), in the one-person log every
+                    // row would repeat it, and where every row is on the same
+                    // list it tells nothing (LOG-06).
+                    if (!onePerson && !curtain && namesList && onList != null) add(onList)
                 }.joinToString(" · ")
                 if (subtitle.isNotBlank()) {
                     Text(
@@ -537,7 +553,7 @@ private fun CallLogRowComposable(
             }
             Spacer(Modifier.width(OrbitTheme.spacing.x2))
             // The time alone at the row's end. The direction icon that sat
-            // above it until 2026-10-08 named the kind the second line ends
+            // above it until 2026-10-08 named the kind the second line starts
             // with in words (rules.md Design 9).
             Text(
                 text = row.timeLabel,

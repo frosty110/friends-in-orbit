@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -78,13 +79,10 @@ fun AppearanceSection(
             .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.rowY),
     ) {
         // ---- Theme ----
+        // No line under "Theme": the swatches say what it is, and a sentence
+        // describing the control was a cost nobody needed to act
+        // (design-principles.md, "Every word is a cost").
         Text(stringResource(R.string.settings_appearance_theme), style = OrbitTheme.type.body, color = OrbitTheme.colors.fg)
-        Text(
-            stringResource(R.string.settings_appearance_theme_sub),
-            style = OrbitTheme.type.meta,
-            color = OrbitTheme.colors.fgMuted,
-            modifier = Modifier.padding(top = OrbitTheme.spacing.hair),
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -208,7 +206,11 @@ private fun ThemeSwatch(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(56.dp)
+            // At least the swatch's width, and wider when the name needs it:
+            // a fixed 56dp broke "Wallpaper" into "Wallpap" / "er" (rubric G3,
+            // a label never breaks mid-word). The row scrolls, so a wider
+            // last cell costs nothing.
+            .widthIn(min = 56.dp)
             .clip(OrbitTheme.shapes.md)
             .clickable(onClick = onClick)
             .semantics { contentDescription = description }
@@ -239,6 +241,8 @@ private fun ThemeSwatch(
             style = OrbitTheme.type.micro,
             color = if (selected) OrbitTheme.colors.fg else OrbitTheme.colors.fgMuted,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(top = OrbitTheme.spacing.x1),
         )
     }

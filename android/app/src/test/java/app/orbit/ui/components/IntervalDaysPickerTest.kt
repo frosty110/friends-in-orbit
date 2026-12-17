@@ -9,9 +9,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.orbit.ui.theme.OrbitTheme
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,5 +95,40 @@ class IntervalDaysPickerTest {
         assertEquals(1, intervalDaysFromHours(24))
         assertEquals(1, intervalDaysFromHours(0))
         assertEquals(60, intervalDaysFromHours(90 * 24))
+    }
+
+    @Test
+    fun the_pace_line_says_what_the_rhythm_asks_and_follows_the_wheel() {
+        // LIST-31: 64 people every day put all 64 "Up now" in Browse with
+        // nothing on screen to say why.
+        compose.setContent {
+            OrbitTheme { IntervalDaysPicker(currentHours = 24, onCommit = {}, peopleCount = 20) }
+        }
+        compose.onNodeWithText("That's about 20 calls a day").assertExists()
+
+        compose.onNodeWithContentDescription("How often to aim for")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("That's about 5 calls a week").assertExists()
+    }
+
+    @Test
+    fun the_pace_picks_the_largest_unit_that_keeps_a_whole_call() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        fun pace(people: Int, days: Int) = intervalPaceLabel(people, days)?.asString(context)
+
+        assertEquals("That's about 9 calls a day", pace(people = 64, days = 7))
+        assertEquals("That's about 5 calls a week", pace(people = 20, days = 30))
+        assertEquals("That's about 1 call a day", pace(people = 64, days = 50))
+        assertEquals("That's about 1 call every 10 days", pace(people = 3, days = 30))
+        // One person: the sentence over the wheel already says it.
+        assertNull(pace(people = 1, days = 14))
+        assertNull(pace(people = 0, days = 14))
+    }
+
+    @Test
+    fun no_people_count_draws_no_pace_line() {
+        picker(hours = 24)
+        compose.onNodeWithText("That's about", substring = true).assertDoesNotExist()
     }
 }

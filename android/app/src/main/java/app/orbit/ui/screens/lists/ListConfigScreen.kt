@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -89,8 +91,9 @@ import app.orbit.ui.util.asString
  * each with Undo, so this screen only edits. The one explicit save is the
  * title's rename (LIST-26), which has its own "Save list name".
  *
- * Sections, top to bottom: How often (every list, LIST-30) → Time of day
- * (LIST-25) → Nudges → When to nudge → Smart rule (smart lists) → People
+ * Sections, top to bottom: How often (every list, LIST-30, with its pace
+ * line, LIST-31) → Nudges, with When to nudge inside it (LIST-25, LIST-32)
+ * → Smart rule (smart lists) → People
  * (with Add people in its header for regular lists, LIST-27) → Make this a
  * regular list (smart lists) → Done.
  *
@@ -518,6 +521,9 @@ internal fun ToggleRow(
                 )
             }
         }
+        // A gap the words can't cross: with none, a two-line sub ran its
+        // "worth a" up against the switch's track.
+        Spacer(Modifier.width(OrbitTheme.spacing.x3))
         OrbitSwitch(checked = value, onCheckedChange = null, enabled = enabled)
     }
 }

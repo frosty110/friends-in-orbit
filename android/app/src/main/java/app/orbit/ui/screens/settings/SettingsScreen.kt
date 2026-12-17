@@ -10,11 +10,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +57,6 @@ import app.orbit.ui.components.OrbitIconButton
 import app.orbit.ui.components.OrbitScreen
 import app.orbit.ui.components.OrbitScreenMessage
 import app.orbit.ui.components.OrbitSnackbarHost
-import app.orbit.ui.components.PhIcon
 import app.orbit.ui.screens.lists.SettingGroup
 import app.orbit.ui.screens.settings.export.ExportPassphraseSheet
 import app.orbit.ui.screens.settings.export.ExportSnackbar
@@ -764,31 +760,7 @@ private fun ImportEntryRow(onClick: () -> Unit, enabled: Boolean, subtitle: Stri
  */
 @Composable
 private fun DataEntryRow(title: String, subtitle: String, enabled: Boolean, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x3),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.rowY),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = OrbitTheme.type.body.copy(
-                    color = if (enabled) OrbitTheme.colors.fg else OrbitTheme.colors.fgMuted,
-                ),
-            )
-            Text(
-                text = subtitle,
-                style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgMuted),
-                modifier = Modifier.padding(top = OrbitTheme.spacing.hair),
-            )
-        }
-        if (enabled) {
-            PhIcon(name = "caret-right", size = 16.dp, tint = OrbitTheme.colors.fgSubtle)
-        }
-    }
+    SettingsNavRow(title = title, subtitle = subtitle, onClick = onClick, enabled = enabled)
 }
 
 /**
@@ -796,8 +768,6 @@ private fun DataEntryRow(title: String, subtitle: String, enabled: Boolean, onCl
  *
  * Subtitle reads "{N} ignored" when [count] > 0, else "No one ignored":
  * sentence case, no exclamation, people not contacts (IGNORE-10 voice gate).
- * Leading icon is `eye-slash` (matches the empty-state icon on
- * SettingsIgnoredScreen).
  */
 @Composable
 private fun IgnoredEntryRow(count: Int, onClick: () -> Unit) {
@@ -806,61 +776,21 @@ private fun IgnoredEntryRow(count: Int, onClick: () -> Unit) {
     } else {
         stringResource(R.string.settings_ignored_none)
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x3),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.rowY),
-    ) {
-        PhIcon(name = "eye-slash", size = 18.dp, tint = OrbitTheme.colors.fgMuted)
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.settings_ignored_title),
-                style = OrbitTheme.type.body.copy(color = OrbitTheme.colors.fg),
-            )
-            Text(
-                text = subtitle,
-                style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgMuted),
-                modifier = Modifier.padding(top = OrbitTheme.spacing.hair),
-            )
-        }
-        PhIcon(name = "caret-right", size = 16.dp, tint = OrbitTheme.colors.fgSubtle)
-    }
+    SettingsNavRow(
+        title = stringResource(R.string.settings_ignored_title),
+        subtitle = subtitle,
+        onClick = onClick,
+    )
 }
 
-/**
- * Entry-point row for Settings → Call history (LOG-01).
- *
- * Leading icon `clock-counter-clockwise` matches the ContactDetail overflow
- * "View all calls" menu item (visual consistency across the two entry points).
- * Sentence case, no exclamation marks (voice gate).
- */
+/** Entry-point row for Settings → Call history (LOG-01). */
 @Composable
 private fun CallHistoryEntryRow(onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x3),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.rowY),
-    ) {
-        PhIcon(name = "clock-counter-clockwise", size = 18.dp, tint = OrbitTheme.colors.fgMuted)
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.settings_call_history_title),
-                style = OrbitTheme.type.body.copy(color = OrbitTheme.colors.fg),
-            )
-            Text(
-                text = stringResource(R.string.settings_call_history_sub),
-                style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgMuted),
-                modifier = Modifier.padding(top = OrbitTheme.spacing.hair),
-            )
-        }
-        PhIcon(name = "caret-right", size = 16.dp, tint = OrbitTheme.colors.fgSubtle)
-    }
+    SettingsNavRow(
+        title = stringResource(R.string.settings_call_history_title),
+        subtitle = stringResource(R.string.settings_call_history_sub),
+        onClick = onClick,
+    )
 }
 
 @Composable
