@@ -113,18 +113,11 @@ fun NotesSection(
     readOnly: Boolean = false
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        // Section eyebrow
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PhIcon(
-                name = "note-pencil",
-                size = 14.dp,
-                // fgMuted — the hero Call button is the screen's one
-                // terracotta element (rules.md design rule 5).
-                tint = OrbitTheme.colors.fgMuted
-            )
-            Spacer(Modifier.width(OrbitTheme.spacing.x2))
-            SectionLabel(text = stringResource(R.string.contact_notes_title))
-        }
+        // Section eyebrow, the same as the page's others ("On these lists",
+        // "Stats", "Recent calls"): Notes alone wore a pencil beside it, so
+        // one heading of four looked different (design-principles.md, "One
+        // look per pattern").
+        SectionLabel(text = stringResource(R.string.contact_notes_title))
         Spacer(Modifier.height(OrbitTheme.spacing.x3))
 
         // Input row + Add button

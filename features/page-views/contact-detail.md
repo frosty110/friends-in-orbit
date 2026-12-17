@@ -3,8 +3,8 @@
 **Route:** `contact/{contactId}`. Optional `focusNote=1` puts the cursor in the note field once the page settles (NOTE-02); optional `scrollToCallEventId={id}` scrolls to that call and offers "Add note to this call" under it (LOG-03)
 **Group:** People
 **Status:** active
-**Last reviewed:** 2026-10-08
-**Spec:** [contact-detail](../contact-detail/README.md): CONTACT-01 to CONTACT-08, LIST-24 and LIST-30 in [orbit-lists](../orbit-lists/README.md), CONTACT-09 (defined this round), NOTE-01, NOTE-02; LOG-03 and LOG-04 in [call-history](../call-history/README.md); PRIV-03, PRIV-05 and PRIV-07 in [privacy-and-lock](../privacy-and-lock/README.md)
+**Last reviewed:** 2026-12-17 (CONTACT-11)
+**Spec:** [contact-detail](../contact-detail/README.md): CONTACT-01 to CONTACT-08, CONTACT-11, LIST-24 and LIST-30 in [orbit-lists](../orbit-lists/README.md), CONTACT-09 (defined this round), NOTE-01, NOTE-02; LOG-03 and LOG-04 in [call-history](../call-history/README.md); PRIV-03, PRIV-05 and PRIV-07 in [privacy-and-lock](../privacy-and-lock/README.md)
 
 ---
 
@@ -22,10 +22,10 @@
 - When a timed pause has run out, a banner at the top: "{Name} is unpaused" / "They'll come up again on their lists.", with a dismiss control (CONTACT-05)
 - The hero: photo or initials, the name, the number (tappable; TalkBack: "Call {number}"), and a status line where one applies: "Paused until 12 Oct", "Paused until you unpause", "Ignored", "Archived"
 - "Call" and "Log a connection"
-- "On these lists": one line naming every list that isn't archived (LIST-24), joined by commas, "Inner orbit, Late night" (CONTACT-01), or "Not on any list yet"; "Add to lists". Until 2026-10-08 a chip per list; a read-only chip is a badge (rules.md Design 9)
+- "On these lists": one line naming every list that isn't archived (LIST-24), joined by commas, "Inner orbit, Late night" (CONTACT-01), or "Not on any list yet"; "Add to lists" right under the line, in the same group (CONTACT-11; until 2026-12-17 it sat after the stats). Until 2026-10-08 a chip per list; a read-only chip is a badge (rules.md Design 9)
 - "Stats": "Last call", "Total calls", "Average length", "Longest gap" and "Usually" (the part of the day you talk: "Mornings", "Evenings") with an info tip; a stat without enough history says "Not enough calls yet" (CONTACT-02)
+- "Notes", a heading like the others with no icon: a field ("Add a note") with "Add", then every note, newest first, with when it was written (NOTE-01)
 - "Custom schedule", for someone on two or more lists that aren't archived, or anyone with a schedule saved (so it can always be seen and reset): "Comes up every 14 days, like the rest of {list}." ("Follows the rhythm of {list}." when the list's rhythm cannot be read) with "Set a schedule for this person"; once set, List settings' "How often" day wheel ("Aim for every 14 days", "Aim for every day" at one day; ADR 0011) and "Reset to default" (CONTACT-03; no rhythm choice since LIST-30)
-- "Notes": a field ("Add a note") with "Add", then every note, newest first, with when it was written (NOTE-01)
 - "Recent calls": each call says its kind in words, then how long ago: "Outgoing · 12 min" or "Incoming · 12 min" for a phone call, "Logged" for a connection you logged by hand, "Attempted" for one that did not connect; "View all calls" in the overflow for the rest. No icon names the kind (until 2026-10-08 an icon led each row; it went at the owner's choice, rules.md Design 9)
 - The one accent element: "Call" (rules.md Design 6)
 

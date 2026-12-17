@@ -228,17 +228,19 @@ class RelativeTimeTest {
 
     @Test
     fun `durations read in seconds, minutes, then hours and minutes`() {
-        assertEquals("45s", formatDuration(45).text())
+        // One family of abbreviations: "1h 5m" beside "25 min" in one log
+        // read as two formats.
+        assertEquals("45 sec", formatDuration(45).text())
         assertEquals("1 min", formatDuration(60).text())
         assertEquals("14 min", formatDuration(14 * 60 + 20).text())
-        assertEquals("1h 5m", formatDuration(3600 + 5 * 60).text())
+        assertEquals("1 hr 5 min", formatDuration(3600 + 5 * 60).text())
     }
 
     // The zero case used to be an em dash, which leaked onto Card view's stats.
     @Test
     fun `a zero duration is a number, not a dash`() {
-        assertEquals("0s", formatDuration(0).text())
-        assertEquals("0s", formatDuration(-4).text())
+        assertEquals("0 sec", formatDuration(0).text())
+        assertEquals("0 sec", formatDuration(-4).text())
     }
 
     // ── axisTickLabels ──────────────────────────────────────────────────────

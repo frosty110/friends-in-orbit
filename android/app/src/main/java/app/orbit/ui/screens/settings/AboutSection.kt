@@ -2,29 +2,20 @@ package app.orbit.ui.screens.settings
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.dp
 import app.orbit.BuildConfig
 import app.orbit.R
-import app.orbit.ui.components.PhIcon
 import app.orbit.ui.theme.OrbitTheme
 
 private const val PRIVACY_POLICY_URL = "https://frosty110.github.io/friends-in-orbit/privacy"
@@ -108,31 +99,7 @@ private fun AboutRow(
     secondary: String?,
     onClick: (() -> Unit)?,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x3),
-        modifier = Modifier
-            .fillMaxWidth()
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.rowY),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = primary,
-                style = OrbitTheme.type.body.copy(color = OrbitTheme.colors.fg),
-            )
-            if (secondary != null) {
-                Text(
-                    text = secondary,
-                    style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgMuted),
-                    modifier = Modifier.padding(top = OrbitTheme.spacing.hair),
-                )
-            }
-        }
-        if (onClick != null) {
-            PhIcon(name = "caret-right", size = 16.dp, tint = OrbitTheme.colors.fgSubtle)
-        }
-    }
+    SettingsNavRow(title = primary, subtitle = secondary, onClick = onClick)
 }
 
 // Scrolls because the section sits in Settings' scrolling column: a

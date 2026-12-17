@@ -71,6 +71,7 @@ import app.orbit.data.CallDirection
 import app.orbit.data.CallEntry
 import app.orbit.data.Contact
 import app.orbit.data.NoteRow
+import app.orbit.data.mappers.statedAvgLength
 import app.orbit.domain.model.PauseDuration
 import app.orbit.domain.rule.RuleParams
 import app.orbit.domain.usecase.LogConnectionWhen
@@ -672,8 +673,11 @@ private fun ContactBodyLazyColumn(
         add(ContactDetailItemKey.UNPAUSE_BANNER)
         add(ContactDetailItemKey.HERO)
         add(ContactDetailItemKey.LISTS)
-        add(ContactDetailItemKey.STATS)
+        // Under the lists it changes, not under the stats (CONTACT-11): the
+        // button sat between "Usually" and Notes, a screen away from "On
+        // these lists" (design-principles.md, "Give each thing one home").
         if (onAddToLists != null) add(ContactDetailItemKey.ADD_TO_LISTS)
+        add(ContactDetailItemKey.STATS)
         add(ContactDetailItemKey.NOTES)
         if (customScheduleVisible) add(ContactDetailItemKey.SCHEDULE)
         add(ContactDetailItemKey.RECENT_CALLS)
@@ -917,9 +921,7 @@ private fun ContactBodyLazyColumn(
                     // counts as a call but has no length, so the total let one
                     // carrier call plus two logged ones show that call's length
                     // as a mean (CONTACT-02).
-                    val averageLength = contact.avgLengthLabel
-                        ?.takeIf { contact.measuredCalls >= 3 }
-                        ?.asString()
+                    val averageLength = contact.statedAvgLength?.asString()
                     val longestGap = longestGapLabel?.asString()
                     val usually = contact.bestWindowLabel?.asString()
                     val stats = buildList {
@@ -968,7 +970,9 @@ private fun ContactBodyLazyColumn(
                 // Absent when the contact is orphaned (edit affordances are off per
                 // the orphan banner copy).
                 ContactDetailItemKey.ADD_TO_LISTS -> {
-                    Spacer(Modifier.height(OrbitTheme.spacing.x6))
+                    // The group's inside spacing, smaller than the space
+                    // between groups, so it reads as part of the lists.
+                    Spacer(Modifier.height(OrbitTheme.spacing.x3))
                     OrbitButton(
                         text = stringResource(R.string.contact_add_to_lists),
                         onClick = { onAddToLists?.invoke() },
@@ -1191,7 +1195,7 @@ internal fun OrphanBanner(onRelink: () -> Unit, onArchive: () -> Unit) {
  *
  * The first line says what kind of call it was, in words. A phone call reads
  * its direction, then its length: "Outgoing · 12 min" or "Incoming · 12 min"
- * (`contact_call_kind_length`), the words Call history ends its rows with,
+ * (`contact_call_kind_length`), the words Call history starts its rows with (LOG-06),
  * in this area's own keys (one file per area, voice.md). The second line is
  * the time since ("3 days ago"). TalkBack reads the same visible text, once.
  *

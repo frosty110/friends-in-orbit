@@ -14,6 +14,7 @@ Orbit is warm, quiet, unhurried. The design language: a calm neutral surface (wa
 | **What the app renders** | `android/app/src/main/java/app/orbit/ui/theme/*.kt` | Ground truth at runtime |
 | **Numbered design rules** (tap targets, accent budget, motion, no badges) | [`features/_foundations/rules.md`](features/_foundations/rules.md) §Design | The rules source comments cite |
 | **Rationale / voice / layout rules** | `design/README.md` §"Visual foundations" | Why the system is the way it is |
+| **Design principles and the review pass** | [`features/_foundations/design-principles.md`](features/_foundations/design-principles.md) | How to choose where the tokens and rules leave a choice open, and what to check before a screen is done |
 | **Handoff prototypes** (HTML/CSS from Claude Design) | `design/HANDOFF_README.md` + `design/preview/` | Reference only — not production |
 
 When Kotlin and CSS disagree: either the CSS was updated and Kotlin must catch up, or the CSS is stale. Resolve in a single commit; never leave them divergent.
@@ -110,6 +111,7 @@ Two requirements sit above the table because every screen meets them, and they a
 | `PhIcon` | Every icon | Phosphor Regular only, from the generated VectorDrawables in `res/drawable/ph_*.xml`; decorative, the control that owns it carries the label (Design 7); an unknown name fails loudly instead of drawing a blank |
 | `OrbitAppBarTextAction` | Done in the app bar's trailing slot (List settings) | A 48dp `Role.Button` in the accent; Done exits a screen that has already saved on every change, it never saves |
 | `SectionLabel` | The small label over a group | A heading for TalkBack navigation |
+| `SettingsNavRow` (`ui/screens/settings`) | Every Settings row that opens a screen, a dialog or a link | Title, an optional line under it (it wraps at large text sizes), a 48dp floor, a caret only when it opens something; no leading icon; the title goes muted when disabled. Five drifted copies became this one on 2026-12-17 (SET-15) |
 | `InfoTip` | "What does this mean?" | Tappable (not long-press only), 48dp, Phosphor "info" |
 | `OrbitMark` | Brand moments | Drawn from tokens, settles once, static with animations off |
 | `OrbitScreen` | Every full screen | Insets (bars, cutouts, keyboard) and the 640dp content cap for wide windows |

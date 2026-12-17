@@ -12,9 +12,31 @@ package app.orbit.ui.components
  * [app.orbit.ui.theme.OrbitTones.avatarPalette], keyed on the same name.
  */
 fun avatarInitials(name: String): String =
+    lettersOf(name).ifEmpty {
+        // A name that is all punctuation ("?", "-", "...") still draws its
+        // first character rather than a blank disc.
+        name.trim().let { if (it.isEmpty()) "" else it.substring(0, Character.charCount(it.codePointAt(0))) }
+    }
+
+private fun lettersOf(name: String): String =
     name.split(' ')
+        // Punctuation is not a letter of anyone's name: a phone book full of
+        // "Mia (Work)" and "(Big) Theo" drew "M(" and "(B". A word that
+        // is only punctuation ("-", "&") is not a word of the name either.
+        .map { it.dropWhile(::isPunctuation) }
         .filter { it.isNotBlank() }
         .take(2)
         // First code point, not first char: a name starting with an emoji or
         // another character outside the basic plane drew half a glyph.
         .joinToString("") { word -> word.substring(0, Character.charCount(word.codePointAt(0))).uppercase() }
+
+private fun isPunctuation(c: Char): Boolean = when (Character.getType(c).toByte()) {
+    Character.START_PUNCTUATION,
+    Character.END_PUNCTUATION,
+    Character.INITIAL_QUOTE_PUNCTUATION,
+    Character.FINAL_QUOTE_PUNCTUATION,
+    Character.OTHER_PUNCTUATION,
+    Character.DASH_PUNCTUATION,
+    Character.CONNECTOR_PUNCTUATION -> true
+    else -> false
+}

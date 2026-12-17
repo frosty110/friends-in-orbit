@@ -3,8 +3,8 @@
 **Route:** `settings`
 **Group:** Settings & data
 **Status:** active
-**Last reviewed:** 2026-10-07
-**Spec:** [settings](../settings/README.md): SET-09, SET-10, SET-11, SET-12, SET-13, SET-14 (the last three defined this round), EXPORT-01 to EXPORT-03 and PICK-07 (defined this round); [privacy-and-lock](../privacy-and-lock/README.md)
+**Last reviewed:** 2026-12-17 (SET-15)
+**Spec:** [settings](../settings/README.md): SET-09, SET-10, SET-11, SET-12, SET-13, SET-14, SET-15, EXPORT-01 to EXPORT-03 and PICK-07 (defined this round); [privacy-and-lock](../privacy-and-lock/README.md)
 
 ---
 
@@ -17,13 +17,14 @@
 
 - App bar: Back and "Settings"
 - Groups, top to bottom:
-  - "Appearance": "Theme" ("Pick a color that feels like you"): Warm, Cool, Forest, Plum, Mono, and Wallpaper, which follows the phone's wallpaper; "Light & dark": System, Light, Dark (one choice, announced as radio buttons); "Accent": "Match theme" or "Custom accent" with a colour slider (TalkBack says the colour, "Teal")
+  - "Appearance": "Theme", with no line under it (SET-15): Warm, Cool, Forest, Plum, Mono, and Wallpaper, which follows the phone's wallpaper; "Light & dark": System, Light, Dark (one choice, announced as radio buttons); "Accent": "Match theme" or "Custom accent" with a colour slider (TalkBack says the colour, "Teal")
   - "Permissions": Contacts, Call log and Notifications, each with its state: "Allowed"; "Not allowed" with "Allow"; or "Off in your phone's settings" with "Open phone settings", shown only once the phone was asked (SET-12). Notifications also read as off when the phone has them switched off for Orbit (SET-14)
   - "Contacts": "Sync now", with "Last synced 5 minutes ago" or "Never synced"
   - "Call history": call sync, which follows the Call log permission, with "Sync now" and when it last synced; "Import range" / "How far back to read": "1 month", "3 months", "6 months" or "1 year"; the "Call history" row ("Calls with the people in your contacts")
   - "People": "Groups when adding people" ("Where Commonly called, Rarely called and the others begin", SET-10); "Ignored", with "3 ignored" or "No one ignored"
   - "Data": "Export your data" ("An encrypted file, protected by a password"), "Import backup" ("Replace what's here with an exported file"), "Reset Orbit" ("Erase every list, person, and note on this phone")
   - "About": "Orbit" with "Version 1.4.0", "Send feedback", "Privacy policy" ("Read how Orbit handles your data"), the promise "Everything stays on your phone: no cloud, no tracking." (SET-13), "Source code", "Open source licenses" ("What we built on")
+- Every row that opens something is one row (`SettingsNavRow`): a title, an optional sub, and a caret; no row leads with an icon. "Reset Orbit" alone keeps its own look, its title in danger and no caret (SET-15)
 - Nothing on the page is in the accent: the Sync now buttons are secondary (a sync is maintenance, not the screen's job), and the dialogs' confirming buttons carry their own
 
 ## Actions and menus
@@ -59,6 +60,7 @@
 
 - `SettingsViewModelTest` (permission states, including never asked and granted while away; a sync on grant; the import range, its re-read and a failed write; Error and recovery; the reset as in flight, outliving the screen, and its failure staying off the screen's snackbar; appearance writes)
 - `SettingsDataRowsTest` (what the disabled Data rows say during an export, an import and a reset)
+- `SettingsNavRowTest` (the shared row: one tap when it opens something, none when it only states something, refused while busy, and 48dp tall with a title alone; SET-15)
 - `PermissionRowActionTest`, `PickerThresholdsValidationTest`
 - `ExportViewModelTest` (added this round), `ImportViewModelTest`, `ImportServiceTest`, `ResetServiceTest` (the wipe's order, and its outcome read after the fact), `AppViewModelTest` (the outcome handed to the Activity), `AppPrefsTest`, `PassphraseEncryptorTest`, `RelativeTimeTest` (the sync rows' wording)
 - Gallery previews: `SettingsContentPreview`, `SettingsContentGrantedSyncingPreview`, `SettingsContentResettingPreview`, `AppearanceSectionPreview`, `PermissionsRowPreview`, `PickerThresholdsRowLightPreview`, `PickerThresholdsDialogLightPreview`, `ExportPassphraseSheetLightPreview`, `ImportPassphraseSheetLightPreview`, `ImportConfirmDialogPreview`, `AboutSectionPreview`, `LicensesDialogPreview`

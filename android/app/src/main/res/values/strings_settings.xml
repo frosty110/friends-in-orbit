@@ -159,7 +159,6 @@
 
     <!-- Appearance. -->
     <string name="settings_appearance_theme">Theme</string>
-    <string name="settings_appearance_theme_sub">Pick a color that feels like you</string>
     <string name="settings_appearance_light_dark">Light &amp; dark</string>
     <string name="settings_appearance_accent">Accent</string>
     <string name="settings_appearance_match_theme">Match theme</string>

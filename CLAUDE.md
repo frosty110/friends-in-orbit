@@ -13,6 +13,7 @@ sessions. Read it first; it is short on purpose.
 | What rules must my code follow? | [`features/_foundations/rules.md`](features/_foundations/rules.md) |
 | How do I make a change here? | [`features/_foundations/development-cycle.md`](features/_foundations/development-cycle.md) |
 | How do I word user-facing text? | [`features/_foundations/voice.md`](features/_foundations/voice.md) |
+| How should a screen feel, and what do I check before it's done? | [`features/_foundations/design-principles.md`](features/_foundations/design-principles.md) |
 | Where do design decisions live? | [`DESIGN.md`](DESIGN.md) |
 | What does this screen look like, and what is left to design? | [`vision/boards/`](vision/boards/README.md) |
 | What prototypes and published artifacts exist? | [`ARTIFACTS.md`](ARTIFACTS.md) |
