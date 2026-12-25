@@ -69,6 +69,7 @@ import app.orbit.R
 import app.orbit.data.Contact
 import app.orbit.data.NoteRow
 import app.orbit.data.entity.ListType
+import app.orbit.data.mappers.statedAvgLength
 import app.orbit.domain.usecase.LogConnectionWhen
 import app.orbit.ui.components.Avatar
 import app.orbit.ui.components.InfoTip
@@ -852,8 +853,12 @@ internal fun ContactCardFace(
     lastNote: NoteRow? = null
 ) {
     // The face always scrolls when its content does not fit, and otherwise
-    // pins StatRow to the bottom edge (SpaceBetween over a min height of the
-    // card). It used to scroll only above 130% font scale, so at 130% on a
+    // spreads three tiers over the card's height (SpaceBetween over a min
+    // height of the card): who, at the top; when they answer, in the middle;
+    // the numbers, pinned to the bottom edge. Until 2026-12-17 the pattern
+    // panel sat under the name and every spare pixel pooled between it and
+    // the stats, a blank third of the card on a tall phone (CARD-12).
+    // It used to scroll only above 130% font scale, so at 130% on a
     // 360dp phone the stats and pattern panel were crushed and clipped
     // (rubric gate G3, found by rendering at w360dp). Vertical scroll is
     // cross-axis to CardSwipeFrame's horizontal drag, so swiping is unaffected.
@@ -929,6 +934,10 @@ internal fun ContactCardFace(
                         color = OrbitTheme.colors.fgMuted
                     )
                 }
+            }
+            // The middle tier. Its spacer is the least gap it keeps from the
+            // name when the face is full and scrolls.
+            Column(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.height(OrbitTheme.spacing.x4))
                 // The pattern panel needs real signal: below the connected-call
                 // floor the heat array stays all-zero and we show a neutral line
@@ -939,8 +948,10 @@ internal fun ContactCardFace(
                     NotEnoughCallsPanel()
                 }
             }
-            Spacer(Modifier.height(OrbitTheme.spacing.x6))
-            StatRow(contact)
+            Column(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(OrbitTheme.spacing.x6))
+                StatRow(contact)
+            }
         }
     }
 }
@@ -1090,13 +1101,18 @@ private fun StatRow(contact: Contact) {
         Divider(28.dp)
         Stat(
             stringResource(R.string.card_stat_avg_length),
-            contact.avgLengthLabel?.asString() ?: none,
+            // The same gate as Contact detail (CONTACT-02), so the card never
+            // states an average the person's page calls too early to say.
+            contact.statedAvgLength?.asString() ?: none,
             Modifier.weight(1f)
         )
         Divider(28.dp)
         Stat(
             stringResource(R.string.card_stat_calls),
-            if (contact.totalCalls > 0) "${contact.totalCalls}" else none,
+            // A count, so "0" for someone never called, as on their page
+            // (CONTACT-02): zero is a fact, not history missing. Until
+            // 2026-12-17 the card said "Not enough calls yet" here.
+            "${contact.totalCalls}",
             Modifier.weight(1f)
         )
     }
@@ -1143,6 +1159,7 @@ private val previewContact: Contact = Contact(
     avgLengthLabel = formatDuration(14 * 60),
     pickupRateLabel = "",
     totalCalls = 12,
+    measuredCalls = 12,
     listIds = listOf("inner-orbit"),
     bestWindowLabel = UiText.res(R.string.time_daypart_evenings),
     heat = FloatArray(24) { h -> if (h in 18..21) 1f - (21 - h) * 0.2f else 0f },

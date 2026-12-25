@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -329,6 +330,31 @@ class ListSettingsControlsTest {
 
         compose.onAllNodes(hasText("Time of day")).assertCountEquals(0)
         compose.onNodeWithText("Every day at 10am").assertExists()
+    }
+
+    // ─── LIST-31: the pace line, once the list has a rhythm ──────────────────
+
+    @Test
+    fun how_often_says_what_the_rhythm_asks_of_the_list() {
+        setScreen()
+        compose.onNodeWithText("That's about", substring = true).assertExists()
+    }
+
+    @Test
+    fun a_list_with_no_rhythm_yet_states_no_pace() {
+        // Under "no rhythm yet" the wheel opens on Keep in touch's interval;
+        // a pace for it would state a rhythm that isn't set.
+        setScreen(state = ready().copy(ruleKind = null, ruleParams = null))
+        compose.onAllNodesWithText("That's about", substring = true).assertCountEquals(0)
+    }
+
+    // ─── LIST-32: one Nudges card, When to nudge still a heading ─────────────
+
+    @Test
+    fun when_to_nudge_stays_a_heading_under_the_one_nudges_heading() {
+        setScreen()
+        compose.onNode(hasText("When to nudge") and heading).assertExists()
+        compose.onAllNodes(hasText("Nudges") and heading).assertCountEquals(1)
     }
 
     // ─── LIST-27: Add people in the People header ────────────────────────────

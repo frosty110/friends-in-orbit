@@ -306,6 +306,21 @@ open class AppPrefs(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[KEY_LONG_GAP_DAYS] = value.coerceIn(1, 3650) }
     }
 
+    /**
+     * PICK-07: all four group boundaries in one edit, so a failed write leaves
+     * the stored set as it was. Four separate edits could fail halfway and
+     * store a mix, such as two percentages that overlap, which Settings never
+     * lets the user save. Each value keeps its own setter's clamp.
+     */
+    suspend fun setPickerThresholds(t: PickerThresholds) {
+        dataStore.edit {
+            it[KEY_COMMONLY_CALLED_TOP_PCT] = t.commonlyTopPct.coerceIn(5, 50)
+            it[KEY_RARELY_CALLED_BOTTOM_PCT] = t.rarelyBottomPct.coerceIn(10, 90)
+            it[KEY_RECENTLY_ADDED_DAYS] = t.recentlyAddedDays.coerceIn(1, 3650)
+            it[KEY_LONG_GAP_DAYS] = t.longGapDays.coerceIn(1, 3650)
+        }
+    }
+
     /** THEMING — persist the chosen theme id key (OrbitThemeId.key). */
     suspend fun setColorTheme(key: String) {
         dataStore.edit { it[KEY_COLOR_THEME] = key }

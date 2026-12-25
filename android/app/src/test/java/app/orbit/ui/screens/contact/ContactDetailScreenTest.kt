@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,6 +22,7 @@ import app.orbit.data.CallEntry
 import app.orbit.ui.components.LocalPrivacyCurtain
 import app.orbit.ui.util.UiText
 import app.orbit.ui.util.formatDuration
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,7 +117,7 @@ class ContactDetailScreenTest {
                 lengthLabel = formatDuration(12 * 60)
             ),
             // Both writers give a logged connection and an attempt direction
-            // OUTGOING and no length (formatDuration(0) reads "0s").
+            // OUTGOING and no length (formatDuration(0) reads "0 sec").
             CallEntry(
                 direction = CallDirection.Outgoing,
                 relativeWhen = UiText.plural(R.plurals.time_ago_days, 7, 7),
@@ -151,7 +153,7 @@ class ContactDetailScreenTest {
             "Attempted" to "9 days ago"
         )
         // A logged connection and an attempt have no length to show.
-        compose.onAllNodesWithText("0s", substring = true, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("0 sec", substring = true, useUnmergedTree = true).assertCountEquals(0)
         // The direction is said once, in the visible text: no description
         // carries it, and the old TalkBack-only words are gone.
         listOf("You called", "Avery called", "Outgoing", "Incoming", "Logged", "Attempted").forEach { words ->
@@ -359,5 +361,17 @@ class ContactDetailScreenTest {
         compose.onNodeWithText(previewState.notes.single().body).assertIsDisplayed()
         compose.onNodeWithText("Add a note").assertDoesNotExist()
         compose.onNodeWithContentDescription("More actions for this note").assertDoesNotExist()
+    }
+
+    // CONTACT-11: "Add to lists" sits under the lists it changes, above the
+    // stats; it came after "Usually" until 2026-12-17.
+    @Test
+    fun add_to_lists_sits_under_the_lists_and_above_the_stats() {
+        compose.setContent { ContactDetailPreviewHost(everyKind) }
+        scrollTo(ContactDetailItemKey.ADD_TO_LISTS)
+
+        val add = compose.onNodeWithText("Add to lists", useUnmergedTree = true).getBoundsInRoot()
+        val stats = compose.onNodeWithText("Stats", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(add.bottom <= stats.top, "Add to lists is above the Stats heading")
     }
 }

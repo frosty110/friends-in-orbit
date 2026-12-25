@@ -15,6 +15,7 @@ import app.orbit.calllog.CallLogPermissionState
 import app.orbit.calllog.ContactsIngestWorker
 import app.orbit.calllog.ContentObserverController
 import app.orbit.data.AppPrefs
+import app.orbit.data.PickerThresholds
 import app.orbit.data.dao.PreIgnoreSnapshot
 import app.orbit.data.db.OrbitDatabase
 import app.orbit.data.entity.ContactEntity
@@ -537,6 +538,23 @@ class SettingsViewModelTest {
         delay(100)
         assertTrue(controller.syncRequests.tryReceive().isFailure, "no resync, nothing was saved")
         assertEquals(90, failingPrefs.callLogImportDays.first(), "the saved window is unchanged")
+    }
+
+    // rules.md Code 3: Groups when adding people saves as you go, so a failed
+    // write is the only failure the user can meet there, and it says so. (This
+    // store refuses every write; that the four are one edit is AppPrefs'.)
+    @Test
+    fun `a failed groups write tells the user`() = runBlocking {
+        val failingPrefs = AppPrefs(tmp.newFailingStore(storeScope))
+        val vm = buildVm(prefs = failingPrefs)
+        vm.uiState.awaitReady()
+        val snackbar = async { withTimeout(30_000L) { vm.snackbarEvents.first() } }
+        delay(50)
+
+        vm.onCommitThresholds(PickerThresholds(10, 90, 60, 120))
+
+        assertEquals(UiText.res(R.string.components_snackbar_save_failed), snackbar.await())
+        assertEquals(PickerThresholds.DEFAULT, failingPrefs.pickerThresholds.first(), "nothing was stored")
     }
 
     @Test
