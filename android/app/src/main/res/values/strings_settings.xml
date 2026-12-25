@@ -10,12 +10,26 @@
     <!-- Section titles. -->
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_permissions">Permissions</string>
-    <string name="settings_section_contacts">Contacts</string>
-    <string name="settings_section_call_history">Call history</string>
-    <!-- The people Orbit knows: where the picker's groups begin, and who is ignored. -->
-    <string name="settings_section_people">People</string>
     <string name="settings_section_data">Data</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_section_contacts_calls">Contacts and calls</string>
+
+    <!-- SET-18: the index's lines, each a page's state in a few words. -->
+    <string name="settings_index_appearance_system">%1$s · follows your phone\'s light or dark</string>
+    <string name="settings_index_appearance_light">%1$s · always light</string>
+    <string name="settings_index_appearance_dark">%1$s · always dark</string>
+    <string name="settings_index_permissions_all">All allowed</string>
+    <plurals name="settings_index_permissions_some">
+        <item quantity="one">%1$d of %2$d allowed</item>
+        <item quantity="other">%1$d of %2$d allowed</item>
+    </plurals>
+    <string name="settings_index_data_sub">Back up, restore or start over</string>
+    <plurals name="settings_index_attention">
+        <item quantity="one">%1$d permission needs you</item>
+        <item quantity="other">%1$d permissions need you</item>
+    </plurals>
+    <!-- SET-17: under the three permission rows. -->
+    <string name="settings_perm_why">Orbit reads contacts and calls to know who you\'ve talked to, and only on this phone.</string>
 
     <!-- Permissions rows: the Android permission, its state, and what the button does. -->
     <string name="settings_perm_contacts">Contacts</string>
@@ -155,7 +169,8 @@
     <string name="settings_thresholds_rarely_name">Rarely called</string>
     <string name="settings_thresholds_recently_added_name">Recently added</string>
     <string name="settings_thresholds_long_gap_name">Long gap</string>
-    <string name="settings_thresholds_overlap" formatted="false">These two groups overlap: together they can\'t be more than 100%.</string>
+    <string name="settings_thresholds_overlap" formatted="false">These two groups overlap: together they can\'t be more than 100%. Nothing is saved until they fit.</string>
+    <string name="settings_thresholds_restore">Back to the usual groups</string>
 
     <!-- Appearance. -->
     <string name="settings_appearance_theme">Theme</string>
@@ -169,7 +184,6 @@
     <string name="settings_appearance_accent_slider">Accent color</string>
     <!-- Screen-reader name of a theme swatch. %1$s: the theme name. -->
     <string name="settings_appearance_theme_a11y">%1$s theme</string>
-    <string name="settings_appearance_theme_selected_a11y">%1$s theme, selected</string>
 
     <!-- Colour names the screen reader says for the accent slider's value. -->
     <string name="settings_hue_red">Red</string>

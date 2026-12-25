@@ -9,12 +9,10 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -22,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,11 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -51,13 +46,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.orbit.R
 import app.orbit.calllog.CallLogPermissionState
 import app.orbit.data.PickerThresholds
-import app.orbit.ui.components.ImportRangeChipGroup
 import app.orbit.ui.components.OrbitAppBar
 import app.orbit.ui.components.OrbitIconButton
 import app.orbit.ui.components.OrbitScreen
 import app.orbit.ui.components.OrbitScreenMessage
 import app.orbit.ui.components.OrbitSnackbarHost
-import app.orbit.ui.screens.lists.SettingGroup
 import app.orbit.ui.screens.settings.export.ExportPassphraseSheet
 import app.orbit.ui.screens.settings.export.ExportSnackbar
 import app.orbit.ui.screens.settings.export.ExportUiState
@@ -72,31 +65,26 @@ import java.time.Instant
 import kotlinx.coroutines.launch
 
 /**
- * Settings screen (SET-04 / SET-06 / SET-07; SET-08 propagation) — the
- * post-2026-04-28 layout.
+ * Settings screen (SET-04 / SET-06 / SET-07; SET-08 propagation; SET-18).
  *
- * Visible sections, top-down (features/settings/README.md, Behavior):
- *   1. **Appearance**: [AppearanceSection]: theme, light/dark, accent dial.
- *      First because it is the one section every user has a reason to open.
+ * Since 2026-12-24 an index of five rows, each opening a short page
+ * ([SettingsPage], SettingsPages.kt; features/settings/README.md, Behavior):
+ *   1. **Appearance**: [AppearanceSection]: theme grid, light/dark, accent dial.
  *   2. **Permissions**: three [PermissionsRow]s (Contacts, Call log,
- *      Notifications). Granted rows show a quiet "Allowed"; Denied rows
- *      fire the runtime launcher; PermanentlyDenied rows open the phone's
- *      settings (SET-07, SET-12, SET-14).
- *   3. **Contacts**: [ContactsSyncRow].
- *   4. **Call history**: [CallSyncStatusRow] + [ImportRangeRow] + the
- *      Call history entry row: everything about what Orbit reads from the
- *      phone's call log.
- *   5. **People**: [PickerThresholdsRow] + the Ignored entry row: how Orbit
- *      groups the people it knows, and who it leaves out. These two used to
- *      sit under Call history, where "Groups when adding people" and
- *      "Ignored" read as sync settings.
- *   6. **Data**: Export your data row + Import backup row (SAF open →
- *      passphrase → validate → confirm-replace) + [ResetDataRow]
+ *      Notifications), each a check when allowed or an exclamation whose row
+ *      is the fix: the runtime launcher, or the phone's settings once the OS
+ *      will no longer ask (SET-07, SET-12, SET-14, SET-17).
+ *   3. **Contacts and calls**: one [SyncBothRow] for both sources, the import
+ *      range, then Call history, Groups when adding people (its own page,
+ *      PICK-07) and Ignored.
+ *   4. **Data**: Export your data + Import backup (SAF open → passphrase →
+ *      validate → confirm-replace), and [ResetDataRow] in a card of its own
  *      (destructive; MainActivity acts on the outcome, restarting the task
  *      into onboarding or showing the failure, since the reset outlives
  *      this screen).
- *   plus **About**: [AboutSection] (version, the privacy promise, feedback
+ *   5. **About**: [AboutSection] (version, the privacy promise, feedback
  *      mailto, links, licenses dialog).
+ * A permission that needs the user shows as one notice at the top of the index.
  *
  * Removed in this rewrite: the disabled global-digest `ToggleRow`, the
  * standalone notifications-section block, the biometric / minimal-mode toggles
@@ -118,7 +106,7 @@ fun SettingsScreen(
     onOpenCallHistory: () -> Unit = {},
     vm: SettingsViewModel = hiltViewModel(),
     exportVm: ExportViewModel = hiltViewModel(),
-    importVm: ImportViewModel = hiltViewModel(),
+    importVm: ImportViewModel = hiltViewModel()
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val exportState by exportVm.uiState.collectAsStateWithLifecycle()
@@ -141,7 +129,7 @@ fun SettingsScreen(
     // on cancel). The launcher's `input: String` is the default filename
     // requested by the ExportViewModel ("orbit-export-{epochSec}.bin").
     val createDocLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri: Uri? ->
         exportVm.onExportDestinationPicked(uri)
     }
@@ -163,7 +151,7 @@ fun SettingsScreen(
     // a strict filter would hide the user's own backup. Validation happens
     // on the bytes, not the extension.
     val openDocLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         importVm.onImportSourcePicked(uri)
     }
@@ -226,14 +214,14 @@ fun SettingsScreen(
     // the refresh, so "Off in your phone's settings" can only ever follow a
     // system dialog the user actually saw.
     val callLogPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         vm.onLauncherFired(Manifest.permission.READ_CALL_LOG)
         val activity = context as? Activity
         val resolved = when {
             granted -> CallLogPermissionState.Granted
             activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
-                activity, Manifest.permission.READ_CALL_LOG,
+                activity, Manifest.permission.READ_CALL_LOG
             ) -> CallLogPermissionState.Denied
             else -> CallLogPermissionState.PermanentlyDenied
         }
@@ -248,25 +236,25 @@ fun SettingsScreen(
     // ON_RESUME observer below (the phone's settings) and from onboarding all
     // take the one path.
     val contactsRequestLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = ActivityResultContracts.RequestPermission()
     ) {
         vm.onLauncherFired(Manifest.permission.READ_CONTACTS)
         val activity = context as? Activity
         val rationale = activity != null &&
             ActivityCompat.shouldShowRequestPermissionRationale(
-                activity, Manifest.permission.READ_CONTACTS,
+                activity, Manifest.permission.READ_CONTACTS
             )
         vm.refreshAllPermissionStates(
             callLogRationale = activity != null &&
                 ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity, Manifest.permission.READ_CALL_LOG,
+                    activity, Manifest.permission.READ_CALL_LOG
                 ),
             contactsRationale = rationale,
             notifsRationale = activity != null &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity, Manifest.permission.POST_NOTIFICATIONS,
-                ),
+                    activity, Manifest.permission.POST_NOTIFICATIONS
+                )
         )
     }
 
@@ -274,24 +262,24 @@ fun SettingsScreen(
     // always Granted so the request action never renders). Feeds the same
     // refreshAllPermissionStates path as the contacts launcher.
     val notificationsRequestLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = ActivityResultContracts.RequestPermission()
     ) {
         vm.onLauncherFired(Manifest.permission.POST_NOTIFICATIONS)
         val activity = context as? Activity
         vm.refreshAllPermissionStates(
             callLogRationale = activity != null &&
                 ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity, Manifest.permission.READ_CALL_LOG,
+                    activity, Manifest.permission.READ_CALL_LOG
                 ),
             contactsRationale = activity != null &&
                 ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity, Manifest.permission.READ_CONTACTS,
+                    activity, Manifest.permission.READ_CONTACTS
                 ),
             notifsRationale = activity != null &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity, Manifest.permission.POST_NOTIFICATIONS,
-                ),
+                    activity, Manifest.permission.POST_NOTIFICATIONS
+                )
         )
     }
 
@@ -305,21 +293,21 @@ fun SettingsScreen(
                 val activity = context as? Activity
                 val callLogRationale = activity != null &&
                     ActivityCompat.shouldShowRequestPermissionRationale(
-                        activity, Manifest.permission.READ_CALL_LOG,
+                        activity, Manifest.permission.READ_CALL_LOG
                     )
                 val contactsRationale = activity != null &&
                     ActivityCompat.shouldShowRequestPermissionRationale(
-                        activity, Manifest.permission.READ_CONTACTS,
+                        activity, Manifest.permission.READ_CONTACTS
                     )
                 val notifsRationale = activity != null &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ActivityCompat.shouldShowRequestPermissionRationale(
-                        activity, Manifest.permission.POST_NOTIFICATIONS,
+                        activity, Manifest.permission.POST_NOTIFICATIONS
                     )
                 vm.refreshAllPermissionStates(
                     callLogRationale = callLogRationale,
                     contactsRationale = contactsRationale,
-                    notifsRationale = notifsRationale,
+                    notifsRationale = notifsRationale
                 )
             }
         }
@@ -330,7 +318,7 @@ fun SettingsScreen(
     val openAppSettings: () -> Unit = {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:${context.packageName}"),
+            Uri.parse("package:${context.packageName}")
         )
         // FLAG_ACTIVITY_NEW_TASK so this works whether `context` is the
         // Activity or wrapped (Compose preview / fragment host).
@@ -354,7 +342,7 @@ fun SettingsScreen(
     val openSourceCode: () -> Unit = {
         val intent = Intent(
             Intent.ACTION_VIEW,
-            Uri.parse("https://github.com/frosty110/friends-in-orbit"),
+            Uri.parse("https://github.com/frosty110/friends-in-orbit")
         )
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
@@ -392,7 +380,7 @@ fun SettingsScreen(
             onSourceCode = openSourceCode,
             onSelectTheme = vm::onSelectTheme,
             onSelectDarkMode = vm::onSelectDarkMode,
-            onAccentHue = vm::onAccentHue,
+            onAccentHue = vm::onAccentHue
         )
         // Outside OrbitScreen, so it pads for the system itself (the
         // app-level commit snackbar's precedent): 16dp alone sat it on a
@@ -403,7 +391,7 @@ fun SettingsScreen(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(OrbitTheme.spacing.x4),
+                .padding(OrbitTheme.spacing.x4)
         )
     }
 
@@ -418,7 +406,7 @@ fun SettingsScreen(
             onDismiss = {
                 scope.launch { exportSheetState.hide() }
                     .invokeOnCompletion { showExportSheet = false }
-            },
+            }
         )
     }
 
@@ -428,7 +416,7 @@ fun SettingsScreen(
         ImportPassphraseSheet(
             sheetState = importSheetState,
             onSubmit = importVm::onPassphraseSubmitted,
-            onDismiss = importVm::onCancelled,
+            onDismiss = importVm::onCancelled
         )
     }
     (importState as? ImportUiState.AwaitingConfirm)?.let { confirm ->
@@ -436,7 +424,7 @@ fun SettingsScreen(
             listCount = confirm.listCount,
             contactCount = confirm.contactCount,
             onConfirm = importVm::onReplaceConfirmed,
-            onDismiss = importVm::onCancelled,
+            onDismiss = importVm::onCancelled
         )
     }
 }
@@ -466,6 +454,7 @@ internal fun SettingsContent(
     onSelectTheme: (app.orbit.ui.theme.OrbitThemeId) -> Unit,
     onSelectDarkMode: (app.orbit.ui.theme.OrbitDarkMode) -> Unit,
     onAccentHue: (Int?) -> Unit,
+    initialPage: SettingsPage? = null
 ) {
     val ready = state as? SettingsUiState.Ready
     val callLogPermission = ready?.callLogPermissionState ?: CallLogPermissionState.Denied
@@ -484,12 +473,15 @@ internal fun SettingsContent(
     val accentHue = ready?.accentHue
     val isResetting = ready?.isResetting ?: false
 
-    // PICK-07: dialog visibility hoisted at the screen level so dismissals
-    // route through onDismiss without unwinding parent state. Saveable, like
-    // the reset dialog below: a rotation mid-edit used to close it and drop
-    // the four edits (rubric G1, "no lost work"); the dialog's own values
-    // are saveable too.
-    var showThresholdsDialog by rememberSaveable { mutableStateOf(false) }
+    // SET-18: the page open over the index, or null for the index itself.
+    // Saveable, so a rotation or a trip to the phone's settings returns to the
+    // same page; the one owner of this value (rules.md Code 7).
+    var page by rememberSaveable { mutableStateOf(initialPage) }
+    // Back walks up one page (Groups to Contacts and calls, a page to the
+    // index) before it leaves Settings. Held while a reset runs, like the
+    // screen's own Back (SET-06).
+    BackHandler(enabled = page != null && !isResetting) { page = page?.parent }
+
     // SET-06 — Reset Orbit confirmation dialog. Saveable
     // so a config change mid-confirmation doesn't drop the user out of the
     // dialog (an already-committed user shouldn't have to re-tap on rotate).
@@ -506,11 +498,22 @@ internal fun SettingsContent(
     val dataRowsEnabled = !exportInFlight && !importBusy && !isResetting
 
     OrbitScreen {
+        val current = page
         OrbitAppBar(
-            title = stringResource(R.string.settings_title),
+            title = stringResource(current?.titleRes ?: R.string.settings_title),
             leading = {
-                OrbitIconButton("arrow-left", onBack, contentDescription = stringResource(R.string.components_action_back))
-            },
+                OrbitIconButton(
+                    "arrow-left",
+                    onClick = {
+                        when {
+                            isResetting -> Unit
+                            current != null -> page = current.parent
+                            else -> onBack()
+                        }
+                    },
+                    contentDescription = stringResource(R.string.components_action_back)
+                )
+            }
         )
 
         // SET-09: nothing but the app bar until the saved settings load. The
@@ -525,144 +528,125 @@ internal fun SettingsContent(
                 title = stringResource(R.string.settings_error_title),
                 body = stringResource(R.string.components_error_body),
                 actionLabel = stringResource(R.string.components_error_retry),
-                onAction = onRetry,
+                onAction = onRetry
             )
             return@OrbitScreen
         }
         if (ready == null) return@OrbitScreen
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScrollContainer()
-                .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.x1)
-                .padding(bottom = OrbitTheme.spacing.x7),
-        ) {
-            SettingGroup(title = stringResource(R.string.settings_section_appearance)) {
-                AppearanceSection(
-                    themeId = colorTheme,
-                    darkMode = darkMode,
-                    accentHue = accentHue,
-                    onSelectTheme = onSelectTheme,
-                    onSelectDarkMode = onSelectDarkMode,
-                    onAccentHue = onAccentHue,
-                )
-            }
-
-            SettingGroup(title = stringResource(R.string.settings_section_permissions)) {
-                PermissionsRow(
-                    label = stringResource(R.string.settings_perm_contacts),
-                    status = contactsPermission,
-                    onRequestPermission = onRequestContactsPermission,
-                    onOpenAndroidSettings = onOpenAndroidSettings,
-                )
-                Divider()
-                PermissionsRow(
-                    label = stringResource(R.string.settings_perm_call_log),
-                    status = callLogPermission.toPermissionStatus(),
-                    onRequestPermission = onRequestCallLogPermission,
-                    onOpenAndroidSettings = onOpenAndroidSettings,
-                )
-                Divider()
-                PermissionsRow(
-                    label = stringResource(R.string.settings_perm_notifications),
-                    status = notificationsPermission,
-                    onRequestPermission = onRequestNotificationsPermission,
-                    onOpenAndroidSettings = onOpenNotificationSettings,
-                )
-            }
-
-            SettingGroup(title = stringResource(R.string.settings_section_contacts)) {
-                ContactsSyncRow(
-                    lastSyncedAtMs = lastContactsSyncAtMs,
-                    now = now,
-                    inFlight = contactsSyncInFlight,
-                    enabled = contactsPermission == PermissionStatus.Granted,
-                    onSyncNow = onManualContactsResync,
-                )
-            }
-
-            SettingGroup(title = stringResource(R.string.settings_section_call_history)) {
-                CallSyncStatusRow(
-                    lastSyncedAtMs = lastSyncedAtMs,
-                    now = now,
-                    inFlight = callLogSyncInFlight,
-                    enabled = callLogPermission is CallLogPermissionState.Granted,
-                    onSyncNow = onManualResync,
-                )
-                Divider()
-                ImportRangeRow(
-                    selectedDays = callLogImportDays,
-                    onChange = onImportDaysChanged,
-                )
-                Divider()
-                CallHistoryEntryRow(onClick = onOpenCallHistory)
-            }
-
-            SettingGroup(title = stringResource(R.string.settings_section_people)) {
-                PickerThresholdsRow(onClick = { showThresholdsDialog = true })
-                Divider()
-                IgnoredEntryRow(count = ignoredContactCount, onClick = onOpenIgnored)
-            }
-
-            SettingGroup(title = stringResource(R.string.settings_section_data)) {
-                ExportEntryRow(
-                    onClick = onExport,
-                    enabled = dataRowsEnabled,
-                    subtitle = stringResource(
-                        when {
-                            exportInFlight -> R.string.settings_export_in_progress
-                            importBusy -> R.string.settings_data_wait
-                            isResetting -> R.string.settings_data_wait_reset
-                            else -> R.string.settings_export_sub
+        Crossfade(targetState = current, label = "settings-page") { shown ->
+            // A scroll position per page, so opening one starts at its top.
+            val scroll = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.x2)
+                    .padding(bottom = OrbitTheme.spacing.x7)
+            ) {
+                when (shown) {
+                    null -> SettingsIndex(
+                        themeId = colorTheme,
+                        darkMode = darkMode,
+                        allowedPermissions = listOf(
+                            contactsPermission,
+                            callLogPermission.toPermissionStatus(),
+                            notificationsPermission
+                        ).count { it == PermissionStatus.Granted },
+                        lastCallSyncAtMs = lastSyncedAtMs,
+                        lastContactsSyncAtMs = lastContactsSyncAtMs,
+                        now = now,
+                        onOpen = { page = it }
+                    )
+                    SettingsPage.Appearance -> SettingsCard {
+                        AppearanceSection(
+                            themeId = colorTheme,
+                            darkMode = darkMode,
+                            accentHue = accentHue,
+                            onSelectTheme = onSelectTheme,
+                            onSelectDarkMode = onSelectDarkMode,
+                            onAccentHue = onAccentHue
+                        )
+                    }
+                    SettingsPage.Permissions -> PermissionsPage(
+                        contacts = contactsPermission,
+                        callLog = callLogPermission.toPermissionStatus(),
+                        notifications = notificationsPermission,
+                        onRequestContacts = onRequestContactsPermission,
+                        onRequestCallLog = onRequestCallLogPermission,
+                        onRequestNotifications = onRequestNotificationsPermission,
+                        onOpenAndroidSettings = onOpenAndroidSettings,
+                        onOpenNotificationSettings = onOpenNotificationSettings
+                    )
+                    SettingsPage.ContactsAndCalls -> ContactsAndCallsPage(
+                        lastCallSyncAtMs = lastSyncedAtMs,
+                        lastContactsSyncAtMs = lastContactsSyncAtMs,
+                        now = now,
+                        syncInFlight = callLogSyncInFlight || contactsSyncInFlight,
+                        syncEnabled = callLogPermission is CallLogPermissionState.Granted ||
+                            contactsPermission == PermissionStatus.Granted,
+                        // Each no-ops without its permission (SettingsViewModel).
+                        onSyncNow = {
+                            onManualResync()
+                            onManualContactsResync()
                         },
-                    ),
-                )
-                Divider()
-                ImportEntryRow(
-                    onClick = onImport,
-                    enabled = dataRowsEnabled,
-                    subtitle = stringResource(
-                        when (importState) {
-                            ImportUiState.Validating -> R.string.settings_import_checking
-                            ImportUiState.Applying -> R.string.settings_import_in_progress
-                            else -> when {
-                                exportInFlight -> R.string.settings_data_wait
+                        importDays = callLogImportDays,
+                        onImportDaysChanged = onImportDaysChanged,
+                        ignoredCount = ignoredContactCount,
+                        onOpenCallHistory = onOpenCallHistory,
+                        onOpenGroups = { page = SettingsPage.Groups },
+                        onOpenIgnored = onOpenIgnored,
+                        // The same count as the index, so the notice reads the
+                        // same on both.
+                        missingPermissions = listOf(
+                            contactsPermission,
+                            callLogPermission.toPermissionStatus(),
+                            notificationsPermission
+                        ).count { it != PermissionStatus.Granted },
+                        onOpenPermissions = { page = SettingsPage.Permissions }
+                    )
+                    SettingsPage.Groups -> GroupsPage(
+                        saved = pickerThresholds,
+                        onCommit = onCommitThresholds
+                    )
+                    SettingsPage.Data -> DataPage(
+                        enabled = dataRowsEnabled,
+                        exportSubtitle = stringResource(
+                            when {
+                                exportInFlight -> R.string.settings_export_in_progress
+                                importBusy -> R.string.settings_data_wait
                                 isResetting -> R.string.settings_data_wait_reset
-                                else -> R.string.settings_import_sub
+                                else -> R.string.settings_export_sub
                             }
-                        },
-                    ),
-                )
-                Divider()
-                ResetDataRow(
-                    onClick = { showResetDialog = true },
-                    enabled = dataRowsEnabled,
-                    subtitle = stringResource(
-                        when {
-                            isResetting -> R.string.settings_reset_in_progress
-                            !dataRowsEnabled -> R.string.settings_data_wait
-                            else -> R.string.settings_reset_sub
-                        },
-                    ),
-                )
-            }
-
-            SettingGroup(title = stringResource(R.string.settings_section_about)) {
-                AboutSection(onSourceCode = onSourceCode)
+                        ),
+                        importSubtitle = stringResource(
+                            when (importState) {
+                                ImportUiState.Validating -> R.string.settings_import_checking
+                                ImportUiState.Applying -> R.string.settings_import_in_progress
+                                else -> when {
+                                    exportInFlight -> R.string.settings_data_wait
+                                    isResetting -> R.string.settings_data_wait_reset
+                                    else -> R.string.settings_import_sub
+                                }
+                            }
+                        ),
+                        resetSubtitle = stringResource(
+                            when {
+                                isResetting -> R.string.settings_reset_in_progress
+                                !dataRowsEnabled -> R.string.settings_data_wait
+                                else -> R.string.settings_reset_sub
+                            }
+                        ),
+                        onExport = onExport,
+                        onImport = onImport,
+                        onReset = { showResetDialog = true }
+                    )
+                    SettingsPage.About -> SettingsCard {
+                        AboutSection(onSourceCode = onSourceCode)
+                    }
+                }
             }
         }
-    }
-
-    if (showThresholdsDialog) {
-        PickerThresholdsDialog(
-            initial = pickerThresholds,
-            onSave = { t ->
-                onCommitThresholds(t)
-                showThresholdsDialog = false
-            },
-            onDismiss = { showThresholdsDialog = false },
-        )
     }
 
     if (showResetDialog) {
@@ -671,7 +655,7 @@ internal fun SettingsContent(
                 showResetDialog = false
                 onResetConfirmed()
             },
-            onDismiss = { showResetDialog = false },
+            onDismiss = { showResetDialog = false }
         )
     }
 }
@@ -689,137 +673,13 @@ private fun CallLogPermissionState.toPermissionStatus(): PermissionStatus = when
     is CallLogPermissionState.PermanentlyDenied -> PermissionStatus.PermanentlyDenied
 }
 
-/**
- * "Import range": the title, "How far back to read", and the four windows as
- * [ImportRangeChipGroup], the radio group onboarding's sync step draws, so the
- * setting looks, reads and announces the same on both screens. Until
- * 2026-10-07 this row drew a Material FilterChip (checkbox semantics, an
- * accent-tint fill) over its own private copy of the options and labels.
- */
-@Composable
-private fun ImportRangeRow(
-    selectedDays: Int,
-    onChange: (Int) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 16/14 row padding matches every sibling row in this screen.
-            .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.rowY),
-    ) {
-        Text(stringResource(R.string.settings_import_range), style = OrbitTheme.type.body, color = OrbitTheme.colors.fg)
-        Text(
-            stringResource(R.string.settings_import_range_sub),
-            style = OrbitTheme.type.meta,
-            color = OrbitTheme.colors.fgMuted,
-            modifier = Modifier.padding(top = OrbitTheme.spacing.hair),
-        )
-        ImportRangeChipGroup(
-            selectedDays = selectedDays,
-            onSelect = onChange,
-            modifier = Modifier.padding(top = OrbitTheme.spacing.x2),
-        )
-    }
-}
-
-/**
- * Data section "Export your data" entry. Tap routes through the [onClick]
- * callback which the bottom-sheet implementation hooks to the passphrase
- * form. [subtitle] is the default line or "Saving…" while the file is being
- * written, when [enabled] is false (SET-05).
- */
-@Composable
-private fun ExportEntryRow(onClick: () -> Unit, enabled: Boolean, subtitle: String) {
-    DataEntryRow(
-        title = stringResource(R.string.settings_export_title),
-        subtitle = subtitle,
-        enabled = enabled,
-        onClick = onClick,
-    )
-}
-
-/**
- * Data section "Import backup" entry, the restore half of the export row
- * above it. Tap fires the SAF ACTION_OPEN_DOCUMENT picker via
- * [ImportViewModel.onImportRequested]. [subtitle] says "Checking the file…"
- * or "Restoring…" while the flow is busy, when [enabled] is false (SET-05).
- */
-@Composable
-private fun ImportEntryRow(onClick: () -> Unit, enabled: Boolean, subtitle: String) {
-    DataEntryRow(
-        title = stringResource(R.string.settings_import_title),
-        subtitle = subtitle,
-        enabled = enabled,
-        onClick = onClick,
-    )
-}
-
-/**
- * The export and import rows' shared shape. Disabled, the title drops to
- * fgMuted and the chevron goes, so a waiting row does not look tappable.
- */
-@Composable
-private fun DataEntryRow(title: String, subtitle: String, enabled: Boolean, onClick: () -> Unit) {
-    SettingsNavRow(title = title, subtitle = subtitle, onClick = onClick, enabled = enabled)
-}
-
-/**
- * Entry-point row for Settings → Ignored.
- *
- * Subtitle reads "{N} ignored" when [count] > 0, else "No one ignored":
- * sentence case, no exclamation, people not contacts (IGNORE-10 voice gate).
- */
-@Composable
-private fun IgnoredEntryRow(count: Int, onClick: () -> Unit) {
-    val subtitle = if (count > 0) {
-        pluralStringResource(R.plurals.settings_ignored_count, count, count)
-    } else {
-        stringResource(R.string.settings_ignored_none)
-    }
-    SettingsNavRow(
-        title = stringResource(R.string.settings_ignored_title),
-        subtitle = subtitle,
-        onClick = onClick,
-    )
-}
-
-/** Entry-point row for Settings → Call history (LOG-01). */
-@Composable
-private fun CallHistoryEntryRow(onClick: () -> Unit) {
-    SettingsNavRow(
-        title = stringResource(R.string.settings_call_history_title),
-        subtitle = stringResource(R.string.settings_call_history_sub),
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun Divider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(OrbitTheme.colors.lineSoft),
-    )
-}
-
-/**
- * Convenience modifier wrapper for the verticalScroll + rememberScrollState
- * pair so the SettingsContent body stays readable.
- */
-@Composable
-private fun Modifier.verticalScrollContainer(): Modifier {
-    val scrollState = rememberScrollState()
-    return this.then(verticalScroll(scrollState))
-}
-
 // Previews of the stateless SettingsContent (THEME-04 / THEME-05), one per
-// state so each renders in the screenshot gallery and its audits. The
-// fresh-install state uses Ready.INITIAL ("Not allowed" rows, "No one
-// ignored"); the second is a phone with everything allowed, a call-log sync
-// running and a backup being written, so the spinner, "Saving…" and the
-// waiting Data rows are rendered; the third is mid-reset ("Resetting…");
-// then Loading (app bar only, SET-09) and Error (SET-11).
+// state so each renders in the screenshot gallery and its audits. The index on
+// a fresh install (Ready.INITIAL: "Not allowed" everywhere, so the notice
+// shows); Permissions on that install (the exclamation rows); Contacts and
+// calls with a sync running; Groups; Data with a backup being written
+// ("Saving…" and the waiting rows) and mid-reset ("Resetting…"); then Loading
+// (app bar only, SET-09) and Error (SET-11).
 private val previewState: SettingsUiState = SettingsUiState.Ready.INITIAL
 
 private val previewNow: Instant = Instant.parse("2026-10-06T10:00:00Z")
@@ -833,13 +693,14 @@ private val previewGrantedSyncing: SettingsUiState = SettingsUiState.Ready(
     lastCallLogSyncAtMs = previewNow.minusSeconds(5 * 60).toEpochMilli(),
     lastContactsSyncAtMs = previewNow.minusSeconds(3 * 3600).toEpochMilli(),
     now = previewNow,
-    ignoredContactCount = 3,
+    ignoredContactCount = 3
 )
 
 @Composable
 private fun SettingsContentPreviewHost(
     state: SettingsUiState,
     exportState: ExportUiState = ExportUiState.Idle,
+    page: SettingsPage? = null
 ) {
     OrbitTheme {
         SettingsContent(
@@ -863,6 +724,7 @@ private fun SettingsContentPreviewHost(
             onSelectTheme = {},
             onSelectDarkMode = {},
             onAccentHue = {},
+            initialPage = page
         )
     }
 }
@@ -876,14 +738,40 @@ private fun SettingsContentPreview() {
 
 @PreviewLightDark
 @Composable
+private fun SettingsPermissionsPreview() {
+    SettingsContentPreviewHost(state = previewState, page = SettingsPage.Permissions)
+}
+
+@PreviewLightDark
+@Composable
 private fun SettingsContentGrantedSyncingPreview() {
-    SettingsContentPreviewHost(state = previewGrantedSyncing, exportState = ExportUiState.InFlight)
+    SettingsContentPreviewHost(state = previewGrantedSyncing, page = SettingsPage.ContactsAndCalls)
+}
+
+@PreviewLightDark
+@PreviewFontScale
+@Composable
+private fun SettingsGroupsPreview() {
+    SettingsContentPreviewHost(state = previewGrantedSyncing, page = SettingsPage.Groups)
+}
+
+@PreviewLightDark
+@Composable
+private fun SettingsDataSavingPreview() {
+    SettingsContentPreviewHost(
+        state = previewGrantedSyncing,
+        exportState = ExportUiState.InFlight,
+        page = SettingsPage.Data
+    )
 }
 
 @PreviewLightDark
 @Composable
 private fun SettingsContentResettingPreview() {
-    SettingsContentPreviewHost(state = SettingsUiState.Ready.INITIAL.copy(isResetting = true))
+    SettingsContentPreviewHost(
+        state = SettingsUiState.Ready.INITIAL.copy(isResetting = true),
+        page = SettingsPage.Data
+    )
 }
 
 @PreviewLightDark

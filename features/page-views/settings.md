@@ -3,8 +3,8 @@
 **Route:** `settings`
 **Group:** Settings & data
 **Status:** active
-**Last reviewed:** 2026-12-17 (SET-15)
-**Spec:** [settings](../settings/README.md): SET-09, SET-10, SET-11, SET-12, SET-13, SET-14, SET-15, EXPORT-01 to EXPORT-03 and PICK-07 (defined this round); [privacy-and-lock](../privacy-and-lock/README.md)
+**Last reviewed:** 2026-12-24 (SET-16 to SET-18: an index of short pages)
+**Spec:** [settings](../settings/README.md): SET-09, SET-10, SET-11, SET-12, SET-13, SET-14, SET-15, SET-16, SET-17, SET-18, EXPORT-01 to EXPORT-03 and PICK-07 (defined this round); [privacy-and-lock](../privacy-and-lock/README.md)
 
 ---
 
@@ -15,25 +15,26 @@
 
 ## What the user sees
 
-- App bar: Back and "Settings"
-- Groups, top to bottom:
-  - "Appearance": "Theme", with no line under it (SET-15): Warm, Cool, Forest, Plum, Mono, and Wallpaper, which follows the phone's wallpaper; "Light & dark": System, Light, Dark (one choice, announced as radio buttons); "Accent": "Match theme" or "Custom accent" with a colour slider (TalkBack says the colour, "Teal")
-  - "Permissions": Contacts, Call log and Notifications, each with its state: "Allowed"; "Not allowed" with "Allow"; or "Off in your phone's settings" with "Open phone settings", shown only once the phone was asked (SET-12). Notifications also read as off when the phone has them switched off for Orbit (SET-14)
-  - "Contacts": "Sync now", with "Last synced 5 minutes ago" or "Never synced"
-  - "Call history": call sync, which follows the Call log permission, with "Sync now" and when it last synced; "Import range" / "How far back to read": "1 month", "3 months", "6 months" or "1 year"; the "Call history" row ("Calls with the people in your contacts")
-  - "People": "Groups when adding people" ("Where Commonly called, Rarely called and the others begin", SET-10); "Ignored", with "3 ignored" or "No one ignored"
-  - "Data": "Export your data" ("An encrypted file, protected by a password"), "Import backup" ("Replace what's here with an exported file"), "Reset Orbit" ("Erase every list, person, and note on this phone")
+- App bar: Back and "Settings", or the open page's name
+- The index (SET-18): when a permission needs you, a tinted notice first, "1 permission needs you" (one tap to Permissions); then five rows, each with where it stands: "Appearance" ("Warm · follows your phone's light or dark"), "Permissions" ("2 of 3 allowed" or "All allowed"), "Contacts and calls" ("Last synced 5 minutes ago"), "Data" ("Back up, restore or start over"), "About" ("Version 1.4.0")
+- The pages it opens:
+  - "Appearance": "Theme", with no line under it (SET-15): Warm, Cool, Forest, Plum, Mono, and Wallpaper, which follows the phone's wallpaper, three to a row; "Light & dark": System, Light, Dark (one choice, announced as radio buttons); "Accent": "Match theme" or "Custom accent" with a slider whose track shows the hues and whose thumb is the colour you'll get (SET-16; TalkBack says the colour, "Teal")
+  - "Permissions": Contacts, Call log and Notifications, each led by a check (allowed) or an exclamation (not), with its state: "Allowed"; "Not allowed", the row ending in "Allow"; or "Off in your phone's settings", the row ending in "Open phone settings", shown only once the phone was asked (SET-12, SET-17). Notifications also read as off when the phone has them switched off for Orbit (SET-14). Under them: "Orbit reads contacts and calls to know who you've talked to, and only on this phone."
+  - "Contacts and calls": the index's notice when a permission is not allowed (Call history's "Open settings" can return here); "Call log    Last synced 5 minutes ago" and "Contacts    Never synced" over one "Sync now"; "Import range" / "How far back to read": "1 month", "3 months", "6 months" or "1 year"; then "Call history" ("Calls with the people in your contacts"), "Groups when adding people" ("Where Commonly called, Rarely called and the others begin", SET-10) and "Ignored", with "3 ignored" or "No one ignored"
+  - "Groups when adding people", opened from Contacts and calls: below
+  - "Data": "Export your data" ("An encrypted file, protected by a password") and "Import backup" ("Replace what's here with an exported file") in one card; "Reset Orbit" ("Erase every list, person, and note on this phone") alone in a card below
   - "About": "Orbit" with "Version 1.4.0", "Send feedback", "Privacy policy" ("Read how Orbit handles your data"), the promise "Everything stays on your phone: no cloud, no tracking." (SET-13), "Source code", "Open source licenses" ("What we built on")
-- Every row that opens something is one row (`SettingsNavRow`): a title, an optional sub, and a caret; no row leads with an icon. "Reset Orbit" alone keeps its own look, its title in danger and no caret (SET-15)
-- Nothing on the page is in the accent: the Sync now buttons are secondary (a sync is maintenance, not the screen's job), and the dialogs' confirming buttons carry their own
+- Every row that opens something is one row (`SettingsNavRow`): a title, an optional sub, and a caret; no row leads with an icon but a permission's status mark and the index's notice. "Reset Orbit" alone keeps its own look, its title in danger and no caret (SET-15)
+- Nothing on the page is in the accent but the small spinner while a sync runs, and on Appearance the swatches and the accent dial, which show the colours they choose: the Sync now button is secondary (a sync is maintenance, not the screen's job), and the dialogs' confirming buttons carry their own
 
 ## Actions and menus
 
+- Back (gesture or arrow) goes up one page, Groups to Contacts and calls and any page to the index, before it leaves Settings; the open page survives rotation
 - Theme, light and dark, and the accent apply live and persist as you change them; the widgets follow
-- "Allow" asks the phone for the permission. "Open phone settings" opens Orbit's page in the phone's settings (for notifications switched off on Android 12, the phone's notification settings for Orbit). Granting Contacts or Call log, here or in the phone's settings, starts a sync at once
-- "Sync now" reads "Syncing…" while it runs; the row then says when it last synced ("Last synced just now", "5 minutes ago", "2 hours ago", then days)
+- A permission row that needs you is one tap: "Allow" asks the phone for the permission; "Open phone settings" opens Orbit's page in the phone's settings (for notifications switched off on Android 12, the phone's notification settings for Orbit). Granting Contacts or Call log, here or in the phone's settings, starts a sync at once
+- "Sync now" reads both sources (each only if allowed), reads "Syncing…" while either runs, and the row then says when each last synced ("Last synced just now", "5 minutes ago", "2 hours ago", then days)
 - An import range chip persists at once; choosing a longer range re-reads the call log that far back. If the choice cannot be saved, "Couldn't save your change" and the range stays as it was
-- "Groups when adding people" opens a dialog: "Groups when adding people" / "When you add people to a list, Orbit sorts your contacts into these groups. Choose where each one begins.", a number wheel per group under a sentence ("Commonly called: the top 20%", "Rarely called: the bottom 30%", "Recently added: the last 30 days", and the long gap in days), "These two groups overlap: together they can't be more than 100%." when they do, and "Save" or "Cancel"; Save commits, Cancel discards, and rotation keeps the dialog open
+- "Groups when adding people" opens a page: "When you add people to a list, Orbit sorts your contacts into these groups. Choose where each one begins.", a number wheel per group under a sentence ("Commonly called: the top 20%", "Rarely called: the bottom 50%", "Recently added: the last 30 days", "Long gap: no call in 90 days"). It saves as you go: a value when its wheel settles (or, if you leave mid-turn, the number it shows then); a failed write says "Couldn't save your change". While the two percentages overlap, "These two groups overlap: together they can't be more than 100%. Nothing is saved until they fit." and nothing is written. "Back to the usual groups" puts back the defaults (disabled when they already are); rotation keeps the edits
 - "Ignored" opens the Ignored screen; "Call history" opens Call history
 - "Export your data" opens a sheet: "Export your data" / "We'll save an encrypted file of your lists, people, call history, notes, and custom schedules. Pick a strong password: we don't store it, and we can't recover it.", "Password" ("At least 8 characters."), "Type it again", "Export"; then the phone's save dialog; "Saved your encrypted backup." or "Couldn't save the file." (the row is the retry)
 - "Import backup" opens the phone's file picker, then "Open your backup" / "Enter the password you chose when you exported this file.", then asks "Restore this backup?" / "This replaces everything in Orbit with the backup: 4 lists and 52 people. What's on this phone now will be erased." with "Replace" and "Cancel". Outcomes: "Backup restored.", "That file couldn't be read. Check it's an Orbit backup.", "This backup was made by a newer version of Orbit. Update Orbit first.", "Couldn't restore the backup. Nothing was changed."
@@ -45,12 +46,12 @@
 
 - Loading: the app bar alone, never a flash of default values (SET-09)
 - Error: "Orbit couldn't load your settings" / "Nothing is lost. Try again in a moment." with Try again (SET-11)
-- Each permission row shows one of its three states; the sync rows read "Never synced" before a first sync
+- Each permission row shows one of its three states; the sync row reads "Never synced" before a first sync
 - Privacy curtain: nothing on this screen names a person or a list, so nothing changes
 
 ## Leads to
 
-- Ignored and Call history; Back returns here
+- Its own pages (above); Ignored and Call history, from which Back returns to Contacts and calls
 - The phone's permission dialogs, Orbit's page in the phone's settings, the phone's save and open dialogs
 - The browser ("Privacy policy", "Source code") and the mail app ("Send feedback")
 - Onboarding's Welcome, after a reset
@@ -61,6 +62,7 @@
 - `SettingsViewModelTest` (permission states, including never asked and granted while away; a sync on grant; the import range, its re-read and a failed write; Error and recovery; the reset as in flight, outliving the screen, and its failure staying off the screen's snackbar; appearance writes)
 - `SettingsDataRowsTest` (what the disabled Data rows say during an export, an import and a reset)
 - `SettingsNavRowTest` (the shared row: one tap when it opens something, none when it only states something, refused while busy, and 48dp tall with a title alone; SET-15)
+- `SettingsPagesTest` (the index's notice, Back up a page, a permission fixed from its row, Groups saving as you go; SET-17, SET-18), `SettingsImportRangeTest`
 - `PermissionRowActionTest`, `PickerThresholdsValidationTest`
 - `ExportViewModelTest` (added this round), `ImportViewModelTest`, `ImportServiceTest`, `ResetServiceTest` (the wipe's order, and its outcome read after the fact), `AppViewModelTest` (the outcome handed to the Activity), `AppPrefsTest`, `PassphraseEncryptorTest`, `RelativeTimeTest` (the sync rows' wording)
-- Gallery previews: `SettingsContentPreview`, `SettingsContentGrantedSyncingPreview`, `SettingsContentResettingPreview`, `AppearanceSectionPreview`, `PermissionsRowPreview`, `PickerThresholdsRowLightPreview`, `PickerThresholdsDialogLightPreview`, `ExportPassphraseSheetLightPreview`, `ImportPassphraseSheetLightPreview`, `ImportConfirmDialogPreview`, `AboutSectionPreview`, `LicensesDialogPreview`
+- Gallery previews: `SettingsContentPreview`, `SettingsPermissionsPreview`, `SettingsContentGrantedSyncingPreview`, `SettingsGroupsPreview`, `SettingsDataSavingPreview`, `SettingsContentResettingPreview`, `AppearanceSectionPreview`, `PermissionsRowPreview`, `ThresholdWheelRowLightPreview`, `ExportPassphraseSheetLightPreview`, `ImportPassphraseSheetLightPreview`, `ImportConfirmDialogPreview`, `AboutSectionPreview`, `LicensesDialogPreview`

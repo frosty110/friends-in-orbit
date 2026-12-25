@@ -581,17 +581,26 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * PICK-07: commit all four picker thresholds in one shot.
-     * Called from [PickerThresholdsDialog]'s Save button. Each setter applies its own
+     * PICK-07: commit all four picker thresholds in one shot, as one edit
+     * ([AppPrefs.setPickerThresholds]), so a failure stores none of them.
+     * Called from [GroupsPage] each time a wheel settles, and for a wheel still
+     * turning when the page is left. Each setter applies its own
      * `coerceIn(min, max)` clamp at write time, so an out-of-bounds value from a future
      * UI bug cannot poison DataStore (T-07-30 mitigation).
+     *
+     * A failed write tells the user ("Couldn't save your change", rules.md
+     * Code 3), as [onImportDaysChanged] does; since the page saves as you go,
+     * this is the only save there is. Cancellation passes through (Code 5).
      */
     fun onCommitThresholds(t: PickerThresholds) {
         viewModelScope.launch {
-            appPrefs.setCommonlyCalledTopPct(t.commonlyTopPct)
-            appPrefs.setRarelyCalledBottomPct(t.rarelyBottomPct)
-            appPrefs.setRecentlyAddedDays(t.recentlyAddedDays)
-            appPrefs.setLongGapDays(t.longGapDays)
+            try {
+                appPrefs.setPickerThresholds(t)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Throwable) {
+                _snackbarEvents.tryEmit(UiText.res(R.string.components_snackbar_save_failed))
+            }
         }
     }
 

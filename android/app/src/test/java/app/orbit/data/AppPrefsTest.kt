@@ -47,6 +47,22 @@ class AppPrefsTest {
     // callLogImportDays
     // ------------------------------------------------------------------
 
+    // PICK-07: the Groups page's one save writes each of the four to its own
+    // key, through each value's own clamp.
+    @Test
+    fun setPickerThresholds_writes_all_four() = runTest {
+        prefs.setPickerThresholds(PickerThresholds(10, 90, 60, 120))
+        assertEquals(PickerThresholds(10, 90, 60, 120), prefs.pickerThresholds.first())
+    }
+
+    @Test
+    fun setPickerThresholds_clamps_each_value() = runTest {
+        prefs.setPickerThresholds(PickerThresholds(1, 99, 0, 9999))
+        assertEquals(PickerThresholds(5, 90, 1, 3650), prefs.pickerThresholds.first())
+        prefs.setPickerThresholds(PickerThresholds(80, 2, 5000, -3))
+        assertEquals(PickerThresholds(50, 10, 3650, 1), prefs.pickerThresholds.first())
+    }
+
     @Test
     fun callLogImportDays_defaults_to_90() = runTest {
         assertEquals(90, prefs.callLogImportDays.first())
