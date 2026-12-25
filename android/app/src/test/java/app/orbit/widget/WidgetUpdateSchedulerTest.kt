@@ -46,9 +46,9 @@ class WidgetUpdateSchedulerTest {
 
     // ─── WidgetUpdateScheduler enqueue / cancel ─────────────────────────────
 
-    /** Enqueuing an immediate update work request uses KEEP policy. */
+    /** A refresh waits out the debounce as one unique work item. */
     @Test
-    fun scheduleImmediate_enqueuesUniqueWorkWithKeepPolicy() {
+    fun scheduleImmediate_enqueuesOneUniqueWork() {
         WidgetUpdateScheduler.scheduleImmediate(context)
 
         val infos = wm.getWorkInfosForUniqueWork(WidgetUpdateScheduler.UNIQUE_WORK).get()
@@ -61,7 +61,7 @@ class WidgetUpdateSchedulerTest {
         )
     }
 
-    /** Rapid successive calls coalesce into a single pending work item (KEEP policy). */
+    /** Rapid successive calls coalesce into a single pending work item. */
     @Test
     fun scheduleImmediate_rapidCallsCoalesceToOneWorker() {
         repeat(10) { WidgetUpdateScheduler.scheduleImmediate(context) }
@@ -71,8 +71,26 @@ class WidgetUpdateSchedulerTest {
         assertEquals(
             1,
             infos.size,
-            "KEEP policy: 10 rapid calls must coalesce to exactly 1 enqueued item",
+            "10 rapid calls must coalesce to exactly 1 enqueued item",
         )
+    }
+
+    /**
+     * WIDGET-05: a write replaces the refresh before it instead of being
+     * dropped in its favour. Under KEEP, until 2026-12-25, a write that landed
+     * while the worker ran asked for nothing, and the widget kept the old
+     * person until the hourly sweep.
+     */
+    @Test
+    fun scheduleImmediate_theLastWriteOwnsTheRefresh() {
+        WidgetUpdateScheduler.scheduleImmediate(context)
+        val first = wm.getWorkInfosForUniqueWork(WidgetUpdateScheduler.UNIQUE_WORK).get().single()
+
+        WidgetUpdateScheduler.scheduleImmediate(context)
+
+        val second = wm.getWorkInfosForUniqueWork(WidgetUpdateScheduler.UNIQUE_WORK).get().single()
+        assertNotEquals(first.id, second.id, "the later write must get its own refresh")
+        assertEquals(WorkInfo.State.ENQUEUED, second.state)
     }
 
     /**
@@ -109,7 +127,7 @@ class WidgetUpdateSchedulerTest {
     /**
      * refreshNow() (WIDGET-06, the reset path) replaces a pending debounced
      * refresh with an undelayed one on the same unique name, so the wiped
-     * name leaves the home screen at once instead of in 30 seconds. The new
+     * name leaves the home screen at once. The new
      * request has no delay, so the test executor may already have started
      * it: it is a different request, and it is never CANCELLED.
      */
@@ -118,7 +136,7 @@ class WidgetUpdateSchedulerTest {
         WidgetUpdateScheduler.scheduleImmediate(context)
         val debounced = wm.getWorkInfosForUniqueWork(WidgetUpdateScheduler.UNIQUE_WORK).get().single()
         assertEquals(WorkInfo.State.ENQUEUED, debounced.state, "the debounced refresh waits on its delay")
-        assertEquals(30_000L, debounced.initialDelayMillis, "WIDGET-05: the debounce is 30 seconds")
+        assertEquals(500L, debounced.initialDelayMillis, "WIDGET-05: the debounce is half a second")
 
         WidgetUpdateScheduler.refreshNow(context)
 

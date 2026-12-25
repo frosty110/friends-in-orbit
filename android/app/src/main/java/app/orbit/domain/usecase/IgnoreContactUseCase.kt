@@ -81,7 +81,7 @@ class IgnoreContactUseCase @Inject constructor(
         }
         // WIDGET-06: ignore removes this contact from who-is-due; surface changes.
         // Resolved open question (UI-SPEC §Update Cadence): fire trigger for
-        // ignore so the widget reflects the change within ~30s (not up to 60min).
+        // ignore so the widget reflects the change at once (not up to 60min later).
         widgetRefreshTrigger.scheduleRefresh()
         return Result(
             inverse = {
@@ -102,7 +102,7 @@ class IgnoreContactUseCase @Inject constructor(
                 }
                 // WIDGET-06 (review WR-02): undo flips who-is-due back — the
                 // widget must reflect the un-ignored state, not the ignored one.
-                // The 30s KEEP debounce coalesces the forward+undo pair.
+                // An Undo within the debounce coalesces with the forward pass.
                 widgetRefreshTrigger.scheduleRefresh()
             },
         )

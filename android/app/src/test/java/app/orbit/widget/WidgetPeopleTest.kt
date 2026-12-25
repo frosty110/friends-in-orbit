@@ -107,6 +107,13 @@ class WidgetPeopleTest {
         }
     }
 
+    /** Later moves the person the widget shows, names hidden or not (WIDGET-17). */
+    @Test
+    fun everyPerson_carriesTheirOwnContactId() = runBlocking {
+        assertEquals(listOf(1L, 2L, 3L), people(three, max = 3).map { it.contactId })
+        assertEquals(listOf(1L, 2L, 3L), people(three, max = 3, namesHidden = true).map { it.contactId })
+    }
+
     // ─── max: "Next call" takes one, "Call suggestions" up to three ──────
 
     @Test

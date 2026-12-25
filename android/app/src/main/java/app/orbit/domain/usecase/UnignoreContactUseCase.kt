@@ -76,7 +76,7 @@ class UnignoreContactUseCase @Inject constructor(
         }
         // WIDGET-06: unignore re-adds this contact to who-is-due; surface changes.
         // Resolved open question (UI-SPEC §Update Cadence): fire trigger for
-        // unignore so the widget reflects the change within ~30s (not up to 60min).
+        // unignore so the widget reflects the change at once (not up to 60min later).
         widgetRefreshTrigger.scheduleRefresh()
     }
 }

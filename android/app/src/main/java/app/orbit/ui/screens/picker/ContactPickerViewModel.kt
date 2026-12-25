@@ -25,6 +25,7 @@ import app.orbit.data.repository.CallEventRepository
 import app.orbit.data.repository.ContactRepository
 import app.orbit.data.repository.ListRepository
 import app.orbit.di.ApplicationScope
+import app.orbit.domain.WidgetRefreshTrigger
 import app.orbit.domain.clock.Clock
 import app.orbit.domain.model.onActiveLists
 import app.orbit.domain.smart.addedAt
@@ -148,7 +149,10 @@ class ContactPickerViewModel(
     // primary-plus-@Inject-secondary split AppPrefs uses, not a defaulted
     // parameter on the injected constructor.
     private val ioDispatcher: CoroutineDispatcher,
-    private val defaultDispatcher: CoroutineDispatcher
+    private val defaultDispatcher: CoroutineDispatcher,
+    // WIDGET-06: Add writes memberships through the DAO, past the use cases
+    // that refresh the widgets (Move, Copy and Ignore refresh on their own).
+    private val widgetRefreshTrigger: WidgetRefreshTrigger = WidgetRefreshTrigger { }
 ) : ViewModel() {
 
     @Inject
@@ -170,7 +174,8 @@ class ContactPickerViewModel(
         commitBus: PickerCommitBus,
         @ApplicationScope appScope: CoroutineScope,
         contentObserverController: ContentObserverController,
-        savedStateHandle: SavedStateHandle
+        savedStateHandle: SavedStateHandle,
+        widgetRefreshTrigger: WidgetRefreshTrigger
     ) : this(
         appContext = appContext,
         contactRepo = contactRepo,
@@ -192,7 +197,8 @@ class ContactPickerViewModel(
         workManager = WorkManager.getInstance(appContext),
         savedStateHandle = savedStateHandle,
         ioDispatcher = Dispatchers.IO,
-        defaultDispatcher = Dispatchers.Default
+        defaultDispatcher = Dispatchers.Default,
+        widgetRefreshTrigger = widgetRefreshTrigger
     )
 
     // ─── Nav args ───────────────────────────────────────────────────────────────────────
@@ -551,11 +557,13 @@ class ContactPickerViewModel(
                                 )
                             }
                         )
+                        widgetRefreshTrigger.scheduleRefresh()
                         val inverse: suspend () -> Unit = {
                             listMembershipDao.removeAll(
                                 listId,
                                 ids
                             )
+                            widgetRefreshTrigger.scheduleRefresh()
                         }
                         inverse to UiText.plural(R.plurals.picker_snackbar_added, ids.size, ids.size, targetName)
                     }

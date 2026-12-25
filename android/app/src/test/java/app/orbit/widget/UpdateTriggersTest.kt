@@ -39,7 +39,7 @@ import org.junit.Test
  * fake that counts [WidgetRefreshTrigger.scheduleRefresh] calls. No WorkManager or
  * Android context needed here; the seam is the honest boundary.
  *
- * The real WorkManager enqueue (KEEP+30s debounce) is already covered honestly by
+ * The real WorkManager enqueue (REPLACE, debounced) is already covered honestly by
  * [WidgetUpdateSchedulerTest] (Robolectric + work-testing). These tests only prove
  * the use-case→trigger wiring.
  *
@@ -271,7 +271,7 @@ class UpdateTriggersTest {
     /**
      * The bulk-pause inverse (snackbar Undo) brings the people back into
      * who-is-due, so the widget must show the restored state, not the paused
-     * one; the forward and undo pair coalesce under the 30s KEEP debounce.
+     * one; the forward and undo pair coalesce under the debounce.
      */
     @Test
     fun bulkPauseUndo_schedulesWidgetRefresh() = runTest {
