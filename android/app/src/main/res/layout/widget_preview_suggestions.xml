@@ -2,7 +2,7 @@
 <!--
     WIDGET-09: what "Call suggestions" looks like in the widget picker. The
     widget's 4×2 arrangement (WidgetLayout.SPLIT): the lead person on the
-    left with their Call button, two more on the right. RemoteViews-safe views
+    left with Later and Call under them, two more on the right. RemoteViews-safe views
     only (an empty FrameLayout stands in for Space, which RemoteViews does not
     allow). Keep in step with SuggestionsBody in WidgetContent.kt.
 -->
@@ -24,31 +24,56 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/widget_preview_avatar_lead"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:text="@string/widget_preview_initials"
+                android:textColor="@color/widget_preview_avatar_lead_fg"
+                android:textSize="13dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="@string/widget_preview_name"
+                android:textColor="@color/widget_preview_fg"
+                android:textSize="18sp" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/widget_preview_avatar_lead"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center"
-                    android:importantForAccessibility="no"
-                    android:text="@string/widget_preview_initials"
-                    android:textColor="@color/widget_preview_avatar_lead_fg"
-                    android:textSize="13dp" />
-
-                <FrameLayout
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
 
                 <FrameLayout
                     android:layout_width="48dp"
                     android:layout_height="48dp"
+                    android:background="@drawable/widget_preview_later">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ph_arrow_left"
+                        android:tint="@color/widget_preview_fg_muted" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
                     android:background="@drawable/widget_preview_call">
 
                     <ImageView
@@ -60,21 +85,6 @@
                         android:tint="@color/widget_preview_on_accent" />
                 </FrameLayout>
             </LinearLayout>
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/widget_preview_name"
-                android:textColor="@color/widget_preview_fg"
-                android:textSize="18sp" />
         </LinearLayout>
 
         <FrameLayout

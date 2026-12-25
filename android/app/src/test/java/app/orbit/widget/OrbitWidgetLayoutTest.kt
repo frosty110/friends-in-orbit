@@ -22,6 +22,7 @@ class OrbitWidgetLayoutTest {
         val expected = mapOf(
             WidgetBreakpoints.Strip to WidgetLayout.STRIP,
             WidgetBreakpoints.StripWide to WidgetLayout.STRIP,
+            WidgetBreakpoints.StripLong to WidgetLayout.STRIP,
             WidgetBreakpoints.Compact to WidgetLayout.COMPACT,
             WidgetBreakpoints.Hero to WidgetLayout.HERO,
             WidgetBreakpoints.HeroLarge to WidgetLayout.HERO,
@@ -36,6 +37,7 @@ class OrbitWidgetLayoutTest {
         val expected = mapOf(
             WidgetBreakpoints.Strip to (WidgetLayout.STRIP to 0),
             WidgetBreakpoints.StripWide to (WidgetLayout.STRIP to 0),
+            WidgetBreakpoints.StripLong to (WidgetLayout.STRIP to 0),
             WidgetBreakpoints.Compact to (WidgetLayout.COMPACT to 0),
             WidgetBreakpoints.Hero to (WidgetLayout.HERO to 0),
             WidgetBreakpoints.HeroLarge to (WidgetLayout.HERO to 0),
@@ -81,5 +83,33 @@ class OrbitWidgetLayoutTest {
             val padding = if (nextCallLayout(size) == WidgetLayout.STRIP) 4.dp else 12.dp
             assertTrue(size.height - padding * 2 >= tap, "a 48dp button fits at $size")
         }
+    }
+
+    // ─── WIDGET-17: where Later is ───────────────────────────────────────
+
+    /** Beside Call wherever two 48dp targets fit; the smallest sizes keep Call alone. */
+    @Test
+    fun later_isOnEverySizeWithRoomForIt() {
+        val without = setOf(WidgetBreakpoints.Strip, WidgetBreakpoints.StripWide, WidgetBreakpoints.Compact)
+        WidgetBreakpoints.nextCall.forEach { size ->
+            assertEquals(size !in without, showsLater(size, nextCallLayout(size)), "Later at $size")
+        }
+    }
+
+    /** A 4x2's lead has it once the widget is tall enough for a row of buttons. */
+    @Test
+    fun splitLead_getsARowForLaterAndCall_whenThereIsHeight() {
+        assertEquals(WidgetLayout.COMPACT, splitLeadLayout(WidgetBreakpoints.Wide))
+        assertEquals(WidgetLayout.PANE, splitLeadLayout(WidgetBreakpoints.SplitTall))
+        assertFalse(showsLater(WidgetBreakpoints.Wide, WidgetLayout.COMPACT))
+        assertTrue(showsLater(WidgetBreakpoints.SplitTall, WidgetLayout.PANE))
+    }
+
+    /** Beside Later the narrow square has no room for a scaled-up "Call"; it is never clipped. */
+    @Test
+    fun heroCall_dropsItsWordWhenLargeTextWouldClipIt() {
+        assertTrue(heroCallShowsWord(WidgetBreakpoints.Hero, fontScale = 1f))
+        assertFalse(heroCallShowsWord(WidgetBreakpoints.Hero, fontScale = 1.3f))
+        assertTrue(heroCallShowsWord(WidgetBreakpoints.HeroLarge, fontScale = 2f))
     }
 }

@@ -192,7 +192,8 @@ class ContactPickerViewModelTest {
         val undoStack: UndoStack,
         val commitBus: PickerCommitBus,
         val savedState: SavedStateHandle,
-        val controller: CountingController
+        val controller: CountingController,
+        val widgetRefreshes: List<Unit>
     )
 
     private fun fixture(
@@ -232,6 +233,7 @@ class ContactPickerViewModelTest {
         val clock = TestClock()
         val undoStack = UndoStack()
         val commitBus = PickerCommitBus()
+        val widgetRefreshes = mutableListOf<Unit>()
         val savedStateArgs = buildMap<String, Any?> {
             // A Relink route carries the orphan, not a list (Routes.relinkContact),
             // and a Collect route nothing at all (Routes.collectPeople).
@@ -286,9 +288,10 @@ class ContactPickerViewModelTest {
             // Both flowOn hops on the test dispatcher, so uiState can be
             // collected without racing real IO/Default threads.
             ioDispatcher = mainDispatcherRule.testDispatcher,
-            defaultDispatcher = mainDispatcherRule.testDispatcher
+            defaultDispatcher = mainDispatcherRule.testDispatcher,
+            widgetRefreshTrigger = { widgetRefreshes += Unit }
         )
-        return Setup(vm, contactRepo, membershipDao, undoStack, commitBus, savedState, controller)
+        return Setup(vm, contactRepo, membershipDao, undoStack, commitBus, savedState, controller, widgetRefreshes)
     }
 
     private fun ingestWorkCount(): Int =
@@ -785,6 +788,8 @@ class ContactPickerViewModelTest {
             assertEquals("Added 1 person to Inner orbit", awaitItem().message.text())
         }
         assertEquals(1, s.membershipDao.insertCalls.size)
+        // WIDGET-06: Add writes past the use cases, so it refreshes the widgets itself.
+        assertEquals(1, s.widgetRefreshes.size)
 
         val pending = s.undoStack.take()
         assertNotNull("add must record a depth-1 undo", pending)
@@ -792,6 +797,7 @@ class ContactPickerViewModelTest {
         val removed = s.membershipDao.removeCalls.single()
         assertEquals(1L, removed.fromListId)
         assertEquals(listOf(12L), removed.ids)
+        assertEquals("and so does its Undo", 2, s.widgetRefreshes.size)
     }
 
     @Test

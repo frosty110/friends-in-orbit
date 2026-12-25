@@ -18,6 +18,8 @@
 // - WIDGET-08 only Call dials: a tap on a person opens their deck in Orbit,
 //   and the labelled accent Call button is the one control that opens the
 //   dialer, as on Card view (CARD-01). A stray tap on a widget used to dial.
+// - WIDGET-17 Later, left of Call as on the card, moves the lead person out
+//   and brings the next one up, without opening Orbit (2026-12-25).
 // - WIDGET-10 the empty state says "All quiet for now."
 // - WIDGET-14 a widget whose list is archived or deleted says "Choose a list"
 //   and opens its settings, rather than quietly showing every list (2026-11-09).
@@ -39,7 +41,9 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -101,7 +105,7 @@ fun SuggestionsBody(people: List<WidgetPerson>, onEmptyTap: Action) {
         when (layout) {
             WidgetLayout.SPLIT -> Row(modifier = GlanceModifier.fillMaxSize()) {
                 Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-                    LeadPerson(lead, WidgetLayout.COMPACT)
+                    LeadPerson(lead, splitLeadLayout(size))
                 }
                 Divider()
                 Column(
@@ -189,17 +193,25 @@ private fun LeadPerson(person: WidgetPerson, layout: WidgetLayout) {
                 // reads the name from the row's label.
                 Spacer(GlanceModifier.defaultWeight())
             }
+            if (showsLater(size, layout)) {
+                LaterButton(person)
+                Spacer(GlanceModifier.width(WidgetSpacing.x1.dp))
+            }
             CallButton(person, labelled = false)
         }
 
+        // The middle avatar, not the large one: at the narrowest, Later and
+        // Call leave the name 62dp.
         WidgetLayout.WIDE -> Row(
             modifier = body.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PersonAvatar(person, WidgetSizes.avatarLarge)
+            PersonAvatar(person, WidgetSizes.avatarMedium)
             Spacer(GlanceModifier.width(WidgetSpacing.x3.dp))
             Name(person, maxLines = 2, modifier = GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(WidgetSpacing.x2.dp))
+            LaterButton(person)
+            Spacer(GlanceModifier.width(WidgetSpacing.x1.dp))
             CallButton(person, labelled = false)
         }
 
@@ -218,11 +230,33 @@ private fun LeadPerson(person: WidgetPerson, layout: WidgetLayout) {
                     align = TextAlign.Center,
                 )
                 Spacer(GlanceModifier.height(WidgetSpacing.x2.dp))
-                CallButton(person, labelled = true)
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LaterButton(person)
+                    Spacer(GlanceModifier.width(WidgetSpacing.x2.dp))
+                    // Whatever Later leaves of the row, so the pair spans the
+                    // card at every width.
+                    CallButton(person, labelled = true, modifier = GlanceModifier.defaultWeight())
+                }
             }
         }
 
-        // COMPACT, and the lead pane of SPLIT. A 36dp face so face and Call
+        WidgetLayout.PANE -> Column(modifier = body.fillMaxSize()) {
+            PersonAvatar(person, WidgetSizes.avatarSmall)
+            Spacer(GlanceModifier.height(WidgetSpacing.x1.dp))
+            Name(person, maxLines = 1)
+            Spacer(GlanceModifier.defaultWeight())
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LaterButton(person)
+                Spacer(GlanceModifier.width(WidgetSpacing.x1.dp))
+                CallButton(person, labelled = false)
+            }
+        }
+
+        // COMPACT, and the lead pane of a short SPLIT. A 36dp face so face and Call
         // fit side by side in the narrowest square (110dp).
         else -> Column(modifier = body.fillMaxSize()) {
             Row(
@@ -309,17 +343,51 @@ private fun Name(
 }
 
 /**
+ * WIDGET-17: Later for the lead person ([LaterAction]). The card's own Later
+ * arrow, on the card's side of Call, in the muted tone so Call stays the one
+ * accent (rules.md Design 5). TalkBack reads "Move {name} to later".
+ */
+@Composable
+private fun LaterButton(person: WidgetPerson) {
+    val laterLabel = LocalContext.current.getString(R.string.widget_later_person, person.name)
+    Box(
+        modifier = GlanceModifier
+            .size(WidgetSizes.tapMin.dp)
+            .background(
+                ImageProvider(R.drawable.widget_shape_pill),
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.surfaceVariant),
+            )
+            .clickable(
+                actionRunCallback<LaterAction>(actionParametersOf(LaterContactIdKey to person.contactId)),
+            )
+            .semantics { contentDescription = laterLabel },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ph_arrow_left),
+            contentDescription = null,
+            modifier = GlanceModifier.size(WidgetSizes.icon.dp),
+            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+        )
+    }
+}
+
+/**
  * The lead person's Call control, the widget's one accent element (rules.md
- * Design 5): a pill reading "Call" where the widget is a roomy square, and a
- * round phone button where it is not. Either way TalkBack reads "Call {name}".
+ * Design 5): a pill reading "Call" where the widget is a roomy square, as wide
+ * as [modifier] makes it, and a round phone button where it is not. Either way TalkBack reads "Call {name}".
  * Absent on a device with no dialer.
  */
 @Composable
-private fun CallButton(person: WidgetPerson, labelled: Boolean) {
+private fun CallButton(
+    person: WidgetPerson,
+    labelled: Boolean,
+    modifier: GlanceModifier = GlanceModifier,
+) {
     val call = person.dialIntent ?: return
     val context = LocalContext.current
     val callLabel = context.getString(R.string.widget_call_person, person.name)
-    val shape = GlanceModifier
+    val shape = modifier
         .height(WidgetSizes.tapMin.dp)
         .background(
             ImageProvider(R.drawable.widget_shape_pill),
@@ -337,16 +405,19 @@ private fun CallButton(person: WidgetPerson, labelled: Boolean) {
     }
     if (labelled) {
         Row(
-            modifier = shape.padding(horizontal = WidgetSpacing.x5.dp),
+            modifier = shape.padding(horizontal = WidgetSpacing.x1.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()
-            Spacer(GlanceModifier.width(WidgetSpacing.x2.dp))
-            Text(
-                text = context.getString(R.string.widget_call),
-                style = OrbitWidgetTextStyles.label.copy(color = GlanceTheme.colors.onPrimary),
-                maxLines = 1,
-            )
+            if (heroCallShowsWord(LocalSize.current, context.resources.configuration.fontScale)) {
+                Spacer(GlanceModifier.width(WidgetSpacing.x1.dp))
+                Text(
+                    text = context.getString(R.string.widget_call),
+                    style = OrbitWidgetTextStyles.label.copy(color = GlanceTheme.colors.onPrimary),
+                    maxLines = 1,
+                )
+            }
         }
     } else {
         Box(modifier = shape.width(WidgetSizes.tapMin.dp), contentAlignment = Alignment.Center) {

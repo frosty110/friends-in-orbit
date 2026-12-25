@@ -34,7 +34,7 @@ class WidgetUpdateWorker @AssistedInject constructor(
         // WR-05: update() runs provideGlance, which reads the SQLCipher DB and
         // DataStore — both can throw transiently (keystore unavailable
         // right after reboot, DB busy during a reset). Without a retry path the
-        // one-time KEEP work would silently complete as failed and the
+        // one-time work would silently complete as failed and the
         // mutation-driven refresh would be lost until the hourly sweep
         // ("no silent fallbacks that hide errors").
         return try {

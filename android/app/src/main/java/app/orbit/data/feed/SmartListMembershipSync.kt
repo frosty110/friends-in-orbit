@@ -9,6 +9,7 @@ import app.orbit.data.repository.ListRepository
 import app.orbit.data.repository.RuleTemplateRepository
 import app.orbit.di.ApplicationScope
 import app.orbit.domain.JsonProvider
+import app.orbit.domain.WidgetRefreshTrigger
 import app.orbit.domain.clock.Clock
 import app.orbit.domain.smart.SmartListEngine
 import app.orbit.domain.smart.SmartListRule
@@ -58,7 +59,10 @@ class SmartListMembershipSync @Inject constructor(
     private val smartListEngine: SmartListEngine,
     private val listMembershipDao: ListMembershipDao,
     private val clock: Clock,
-    @ApplicationScope private val scope: CoroutineScope
+    @ApplicationScope private val scope: CoroutineScope,
+    // WIDGET-06: these rows change who a smart list surfaces, and no use case
+    // writes them. Trailing with a no-op default, as in the use cases.
+    private val widgetRefreshTrigger: WidgetRefreshTrigger = WidgetRefreshTrigger { }
 ) {
     private val json = JsonProvider.json
     private var job: Job? = null
@@ -124,6 +128,9 @@ class SmartListMembershipSync @Inject constructor(
                 )
             }
             listRepo.recomputeDueCountForList(listId, now)
+            // This lands after the write that set it off (a call, say), so it
+            // cannot count on that write's own refresh to be late enough.
+            widgetRefreshTrigger.scheduleRefresh()
         }
     }
 

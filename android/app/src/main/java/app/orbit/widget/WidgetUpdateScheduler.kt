@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+import timber.log.Timber
 
 /**
  * Single choke-point for all widget-update enqueues (RESEARCH §Pitfall 2).
@@ -19,10 +20,11 @@ import java.util.concurrent.TimeUnit
  * Kotlin `object` — no injected deps; [WorkManager.getInstance] takes `context`
  * at every call site (mirrors RESEARCH Example 4, lines 540-570).
  *
- * Debounce contract (WIDGET-05): [scheduleImmediate] uses [ExistingWorkPolicy.KEEP]
- * with a 30-second initial delay so rapid-fire mutation triggers (e.g., bulk-move
- * 40 contacts) coalesce into a single widget refresh rather than flooding the
- * launcher with up to 40 immediate re-renders.
+ * Debounce contract (WIDGET-05): [scheduleImmediate] waits [REFRESH_DELAY_MS]
+ * after the last write, so rapid-fire mutation triggers (e.g., bulk-move 40
+ * contacts) coalesce into a single widget refresh rather than flooding the
+ * launcher with up to 40 immediate re-renders, and a single Later reaches the
+ * home screen before the user does.
  *
  * Periodic sweep (WIDGET-06): [schedulePeriodic] enqueues a 1-hour sweep so
  * active-hours boundary transitions (which no mutation triggers) are reflected
@@ -48,30 +50,38 @@ object WidgetUpdateScheduler {
     /** Unique work name for the 1-hour periodic sweep. */
     const val PERIODIC_WORK = "orbit_widget_periodic"
 
+    /** WIDGET-05: how long a refresh waits for the writes to stop. */
+    const val REFRESH_DELAY_MS = 500L
+
     /**
-     * Enqueues a one-time widget update delayed by 30 seconds using
-     * [ExistingWorkPolicy.KEEP]. Rapid successive calls coalesce into a single
-     * pending run — the in-flight work is never replaced (T-11-08 mitigation).
+     * Enqueues a one-time widget update [REFRESH_DELAY_MS] from now, replacing
+     * the one before it ([ExistingWorkPolicy.REPLACE]): each write restarts the
+     * wait, so a burst still ends in one run (T-11-08 mitigation).
+     *
+     * Until 2026-12-25 this was KEEP with a 30 second delay, and the widget
+     * fell out of step with the app in two ways. A Later took half a minute
+     * to show. And KEEP drops a request while the unique work is running, not
+     * only while it waits, so a write that landed after the worker had read
+     * the people, but before it finished, was never drawn until the hourly
+     * sweep. REPLACE cannot lose the last write: stopping a run half way is
+     * safe because its replacement redraws every widget from current data.
      */
     fun scheduleImmediate(context: Context) {
         val request = OneTimeWorkRequestBuilder<WidgetUpdateWorker>()
-            .setInitialDelay(30, TimeUnit.SECONDS)
+            .setInitialDelay(REFRESH_DELAY_MS, TimeUnit.MILLISECONDS)
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.REPLACE, request)
     }
 
     /**
      * The one undebounced refresh: enqueues the same [WidgetUpdateWorker] on
      * [UNIQUE_WORK] with no initial delay and [ExistingWorkPolicy.REPLACE].
      *
-     * Reset-only (WIDGET-06). Everywhere else the 30 second debounce in
-     * [scheduleImmediate] is the contract (WIDGET-05), and REPLACE is normally
-     * forbidden here because it would cancel an in-flight debounce (T-11-08).
-     * It is safe in [app.orbit.data.repository.ResetService.resetAll] only
-     * because [cancelAll] ran moments before, so no debounced work exists to
-     * replace, and the wiped name must leave the home screen now, not in half
-     * a minute. Do not call it from a mutation path.
+     * Reset-only (WIDGET-06). Everywhere else the debounce in
+     * [scheduleImmediate] is the contract (WIDGET-05). A reset is one event
+     * with nothing to coalesce, and the wiped name must leave the home screen
+     * now. Do not call it from a mutation path.
      */
     fun refreshNow(context: Context) {
         val request = OneTimeWorkRequestBuilder<WidgetUpdateWorker>().build()
@@ -109,7 +119,7 @@ object WidgetUpdateScheduler {
      * looking at the home screen behind it, so this is not debounced; it
      * updates only [appWidgetId], so it cannot coalesce with (or cancel) the
      * debounced fan-out the way [refreshNow] would. If the redraw throws, the
-     * debounced refresh picks it up 30 seconds later rather than never
+     * debounced refresh picks it up moments later rather than never
      * (rules.md Code 3), and the caller hears about it.
      */
     suspend fun refreshOne(context: Context, appWidgetId: Int) {
@@ -122,6 +132,27 @@ object WidgetUpdateScheduler {
         } catch (t: Throwable) {
             scheduleImmediate(context)
             throw t
+        }
+    }
+
+    /**
+     * WIDGET-17: redraws one widget now, after a tap on it ([LaterAction]).
+     * [redraw], not a bare update: the tap changed who the widget shows, and
+     * the tap itself often lands in a running session. The other widgets
+     * follow through the write's own debounced refresh (WIDGET-06). A redraw
+     * that throws leaves it to that refresh too, and asks for one in case the
+     * tap wrote nothing (rules.md Code 3).
+     */
+    suspend fun redrawTapped(context: Context, glanceId: GlanceId) {
+        try {
+            val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+            val widget = widgetFor(context, appWidgetId) ?: return
+            redraw(context, widget, glanceId)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Timber.tag("widget").w(t, "widget_redraw_failed")
+            scheduleImmediate(context)
         }
     }
 

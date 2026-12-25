@@ -148,6 +148,9 @@
 # AndroidManifest. Without this the AppWidget host can't find the receiver.
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
+# WIDGET-17: a widget button's action (LaterAction) travels in its PendingIntent
+# as a class name and is instantiated from it, also after an app update.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
 
 
 # -----------------------------------------------------------------------------
