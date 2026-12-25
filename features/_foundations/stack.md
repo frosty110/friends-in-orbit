@@ -1,7 +1,7 @@
 # Technical stack
 
 **Status:** active
-**Last reviewed:** 2026-04-22
+**Last reviewed:** 2026-12-25 (platform line: iPhone app planned in `ios/`)
 **Canonical for:** stack summary (platform, language, catalog overview)
 **Ground truth:** `android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`
 **Related:** `features/_foundations/ADRs/0001`–`0004`
@@ -10,7 +10,7 @@ This doc is a **summary**. When it disagrees with the catalog, the catalog wins 
 
 ## Platform
 
-- **Target:** Android only (iOS doesn't allow call log access per §Platform & Stack)
+- **Target:** Android. An iPhone app is planned in [`ios/`](../../ios/README.md) but not started: iOS gives apps no call-log access, so how it learns about calls is decided in the feature specs first. Everything below this line is the Android app's stack.
 - **Min SDK:** 31 (Android 12)
 - **Target / Compile SDK:** 35
 - **JDK:** 17
@@ -59,6 +59,12 @@ Native Kotlin was chosen over Flutter/React Native because:
 1. Call log and contacts APIs are Android-native; abstraction layers add bug surface.
 2. AI code generation has strong training signal for Kotlin + Jetpack Compose + Android APIs.
 3. Cross-platform value proposition is moot since iOS can't access call logs anyway.
+
+The iPhone app keeps to the same reasoning: native SwiftUI in its own folder,
+with the feature specs as the contract between the two apps rather than shared
+code. Kotlin Multiplatform for the domain layer stays an option for later; it
+would restructure `android/` into shared and app modules. See
+[`ios/README.md`](../../ios/README.md).
 4. Background services and notification APIs are first-class native.
 
 ## Architecture layers

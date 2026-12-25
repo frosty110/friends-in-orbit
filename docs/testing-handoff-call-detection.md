@@ -59,10 +59,10 @@ enum comparison in `SettingsScreen` (`==`, not `is`).
 Install (scripts in root `package.json`):
 
 ```sh
-yarn emu:run     # emulator
+yarn android:emu:run     # emulator
 # or
-yarn phone:run   # USB device
-yarn phone:logcat   # watch app.orbit logs while testing
+yarn android:run   # USB device
+yarn android:logcat   # watch app.orbit logs while testing
 ```
 
 Useful log tags (Timber): `calllog` and `contacts_ingest`.

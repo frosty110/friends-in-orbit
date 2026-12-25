@@ -1,5 +1,5 @@
 {
-  "_comment": "Ratchet baseline for scripts/check-conventions.py. Requirement IDs cited in Kotlin but defined in no spec. This number may fall, never rise \u2014 see features/_foundations/rules.md 'Known documentation debt'.",
+  "_comment": "Ratchet baseline for scripts/check-conventions.py. Requirement IDs cited in app code but defined in no spec. This number may fall, never rise \u2014 see features/_foundations/rules.md 'Known documentation debt'.",
   "undocumented_requirement_ids": 38,
   "prefixes": [
     "BULK",

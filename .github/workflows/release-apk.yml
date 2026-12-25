@@ -2,9 +2,9 @@ name: Release APK
 
 # Builds a sideloadable debug APK and publishes it to a GitHub Release.
 #
-# Runs automatically on every merge to `main`, so the Releases page always
-# carries the latest build — open the newest release on your phone and tap the
-# .apk to download + install. No laptop / adb / USB needed. You can also trigger
+# Runs automatically on every merge to `main` that touches `android/`, so the
+# Releases page always carries the latest build: open the newest release on
+# your phone and tap the .apk to download + install. No laptop / adb / USB needed. You can also trigger
 # it by hand (Actions → "Release APK" → Run workflow) to cut a build off-cycle.
 #
 # The repo is public, so release assets download without a login — the tap-to-
@@ -21,6 +21,11 @@ name: Release APK
 on:
   push:
     branches: [main]
+    # A merge that changes only docs, design or the iPhone app would publish an
+    # APK identical to the last one, and Obtainium would offer it as an update.
+    paths:
+      - "android/**"
+      - ".github/workflows/release-apk.yml"
   workflow_dispatch:
     inputs:
       note:

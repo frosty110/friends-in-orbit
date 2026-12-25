@@ -1,0 +1,27 @@
+name: Conventions
+
+# The repo-wide documentation + convention gate (features/_foundations/rules.md),
+# on every change. It lived in android.yml until the iPhone app's folder was
+# added; android.yml now runs only for android/, and a docs-only or iOS-only
+# change still needs dangling links, rule citations, PII-free layers and the
+# requirement-ID ratchet checked. Dependency-free and sub-second, so it reports
+# well before any platform build does.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  conventions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # The requirement-ID leg is a ratchet against scripts/conventions-baseline.json:
+      # pre-existing debt is tolerated, growing it is not.
+      - name: Conventions + docs
+        run: python3 scripts/check-conventions.py

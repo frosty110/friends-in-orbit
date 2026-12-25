@@ -1,7 +1,7 @@
 # Rules
 
 **Status:** active
-**Last reviewed:** 2026-10-08 (Design 9 added: no badges, at the owner's word "We should just omit badges in general"; later that day the app icon joined it, with no launcher dot or number, NOTIF-17)
+**Last reviewed:** 2026-12-25 (Platforms section added for the planned iPhone app; no rule changed). Before that, 2026-10-08 (Design 9 added: no badges, at the owner's word "We should just omit badges in general"; later that day the app icon joined it, with no launcher dot or number, NOTIF-17)
 **Canonical for:** the numbered engineering rules cited from source comments
 
 ---
@@ -23,6 +23,36 @@ see [Citing conventions](#citing-conventions) below.
 > rest were re-derived from [`design/README.md`](../../design/README.md)
 > §"Visual foundations" and from conventions the code states about itself. If
 > you have the original and a number disagrees, the original wins — open a PR.
+
+---
+
+## Platforms
+
+Every rule here binds both apps: the Android app in `android/` and the iPhone
+app planned in [`ios/`](../../ios/README.md). The rules are worded in Android's
+terms because that app came first. What a rule protects is the same on both
+platforms; only the mechanism differs. The iOS column below is the starting
+point for the iPhone app, written before any Swift exists. Confirm or correct a
+row when the first iOS code that relies on it lands, in the same PR, and never
+by renumbering a rule.
+
+| Rule | Android | iOS (planned) |
+|---|---|---|
+| Design 1 | `OrbitTheme.colors / spacing / shapes / type / motion` | One theme read through the SwiftUI environment. Both themes copy their values from `design/colors_and_type.css`. |
+| Design 2 | 16sp body, font scale to 200% | 16pt body that scales with Dynamic Type, through the accessibility sizes |
+| Design 3 | 48×48dp | 48×48pt. That is above Apple's 44pt minimum, so one number serves both apps. |
+| Design 7 | `contentDescription`, what TalkBack reads | `accessibilityLabel`, what VoiceOver reads |
+| Design 9 | No badge component, `setShowBadge(false)` on every channel | No `.badge`, never ask for badge permission, never set the icon's count |
+| Code 2 | `LazyColumn` / `LazyRow` item `key` | `ForEach` over a stable domain `id`, never indices |
+| Code 4 | Timber, `OrbitDebugTree`, no tree in release | `os.Logger` only outside `UI/`, `Domain/`, `Data/`, `Nav/`; the same three layers apply |
+| Code 5 | Rethrow `CancellationException` | Rethrow `CancellationError`; never swallow a cancelled `Task` |
+| Code 6 | `@ApplicationScope` | Work owned by an app-lifetime object, not a view's `.task` |
+| Code 7 | One owner in the composable | One `@State` owner in the view, one writer |
+| ARCH-02 | One `@Immutable` UiState via `stateIn(WhileSubscribed(5_000L))` | One observable state value per screen, owned by its model |
+| ARCH-04 | `ContextCompat.checkSelfPermission`, refreshed on `ON_RESUME` | The framework's authorization status, read directly, refreshed when the scene becomes active |
+
+`scripts/check-conventions.py` already applies rule citations, Code 4's
+call-site layer, requirement IDs and Design 9 to Swift files under `ios/`.
 
 ---
 

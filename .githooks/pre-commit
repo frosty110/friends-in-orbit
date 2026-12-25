@@ -7,9 +7,9 @@
 #   git config core.hooksPath .githooks
 #
 # Non-blocking by design — this hook warns, it does not stop you committing
-# work in progress. CI is the enforcing gate for both checks
-# (.github/workflows/android.yml). The point here is to hear about a dangling
-# rule citation now rather than after pushing.
+# work in progress. CI is the enforcing gate for both checks (conventions in
+# .github/workflows/conventions.yml, ktlint in android.yml). The point here is
+# to hear about a dangling rule citation now rather than after pushing.
 
 repo_root=$(git rev-parse --show-toplevel)
 
