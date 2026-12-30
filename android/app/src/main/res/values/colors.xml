@@ -17,6 +17,7 @@
     <color name="widget_preview_fg">#211E1C</color>          <!-- fg -->
     <color name="widget_preview_fg_muted">#6B6560</color>    <!-- fgMuted -->
     <color name="widget_preview_line">#E5DDD1</color>        <!-- line -->
+    <color name="widget_preview_quiet">#F2ECE2</color>       <!-- bgSubtle -->
     <color name="widget_preview_accent">#B85338</color>      <!-- accent -->
     <color name="widget_preview_on_accent">#FFFFFF</color>   <!-- accentFg -->
 

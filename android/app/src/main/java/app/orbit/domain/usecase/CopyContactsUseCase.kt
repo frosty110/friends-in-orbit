@@ -93,7 +93,7 @@ class CopyContactsUseCase @Inject constructor(
                         }
                         // WIDGET-06: undo removed the copied rows —
                         // who-is-due changed back, so the widget refresh must
-                        // mirror the forward path. Debounced by the 30s KEEP work.
+                        // mirror the forward path. Debounced (WIDGET-05).
                         widgetRefreshTrigger.scheduleRefresh()
                     }
                 },

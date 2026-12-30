@@ -6,6 +6,7 @@
     <color name="widget_preview_fg">#F0EBE4</color>          <!-- fg -->
     <color name="widget_preview_fg_muted">#C9C2B9</color>    <!-- fgMuted -->
     <color name="widget_preview_line">#3D3631</color>        <!-- line -->
+    <color name="widget_preview_quiet">#25211F</color>       <!-- bgSubtle -->
     <color name="widget_preview_accent">#D87560</color>      <!-- accent -->
     <color name="widget_preview_on_accent">#211E1C</color>   <!-- accentFg -->
 </resources>

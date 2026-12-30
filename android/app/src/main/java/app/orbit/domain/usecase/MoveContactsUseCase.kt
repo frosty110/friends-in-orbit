@@ -100,7 +100,7 @@ class MoveContactsUseCase @Inject constructor(
                     }
                     // WIDGET-06 (review WR-02): undo moved the memberships back —
                     // who-is-due changed again, so the widget refresh must mirror
-                    // the forward path. Debounced by the 30s KEEP work.
+                    // the forward path. Debounced (WIDGET-05).
                     widgetRefreshTrigger.scheduleRefresh()
                 },
                 count = contactIds.size,

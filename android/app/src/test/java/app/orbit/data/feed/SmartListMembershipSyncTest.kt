@@ -67,7 +67,8 @@ class SmartListMembershipSyncTest {
         val sync: SmartListMembershipSync,
         val listRepo: FakeListRepository,
         val callEventRepo: FakeCallEventRepository,
-        val dao: InMemoryMembershipDao
+        val dao: InMemoryMembershipDao,
+        val widgetRefreshes: List<Unit>
     )
 
     private fun kotlinx.coroutines.test.TestScope.setup(
@@ -107,6 +108,7 @@ class SmartListMembershipSyncTest {
                 listOf(ruleTemplateFixture(id = 1L, kind = RuleKind.KEEP_IN_TOUCH))
             )
         val dao = InMemoryMembershipDao()
+        val widgetRefreshes = mutableListOf<Unit>()
         val clock = TestClock(t0)
         val sync = SmartListMembershipSync(
             listRepo = listRepo,
@@ -114,9 +116,10 @@ class SmartListMembershipSyncTest {
             smartListEngine = SmartListEngine(contactRepo, callEventRepo, clock),
             listMembershipDao = dao,
             clock = clock,
-            scope = backgroundScope
+            scope = backgroundScope,
+            widgetRefreshTrigger = { widgetRefreshes += Unit }
         )
-        return Setup(sync, listRepo, callEventRepo, dao)
+        return Setup(sync, listRepo, callEventRepo, dao, widgetRefreshes)
     }
 
     @Test
@@ -137,6 +140,7 @@ class SmartListMembershipSyncTest {
 
         val members = s.dao.getMembersOfList(5L)
         assertEquals(listOf(1L), members.map { it.contactId })
+        assertEquals(1, s.widgetRefreshes.size, "WIDGET-06: a changed smart list refreshes the widgets")
         assertEquals(
             t0,
             members.single().nextDueAt,
