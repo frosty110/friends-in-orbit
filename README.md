@@ -1,6 +1,6 @@
 # Orbit
 
-An Android app for calling the people you keep meaning to call.
+An Android app for calling the people you keep meaning to call. An iPhone version is planned in [`ios/`](ios/README.md).
 
 Orbit organizes your contacts into mood and context-based lists and surfaces one person at a time with a simple yes-or-no decision — removing the "who should I call right now?" friction so reaching out happens more often.
 
@@ -12,8 +12,8 @@ Grab the latest sideloadable APK from the project's **[Releases page](https://gi
 
 On your phone, open the most recent release, tap the `.apk` asset, and allow installation from unknown sources once. No laptop, adb, or USB cable needed: release assets download without a login. These are debug builds (`io.github.frosty110.orbit.debug`) for testing, not the Play Store build, and they install beside it.
 
-A fresh build is published automatically on every merge to `main` (the **Release APK**
-workflow), so the newest release is always the latest code. Maintainers can also cut an
+A fresh build is published automatically on every merge to `main` that changes `android/` (the
+**Release APK** workflow), so the newest release is always the latest app code. Maintainers can also cut an
 off-cycle build by hand from GitHub → Actions → "Release APK" → Run workflow.
 
 ### Staying up to date
@@ -51,24 +51,25 @@ Targeting a **v1.0.0** Play Store release. The UI shell and rule engine are in p
 | Path | What lives here |
 | --- | --- |
 | [`CLAUDE.md`](CLAUDE.md) | Working contract for AI sessions — read first if you're an agent. |
-| [`android/`](android/) | The app itself — native Kotlin + Jetpack Compose. See [`android/README.md`](android/README.md). |
-| [`features/`](features/) | Canonical product + technical spec, one folder per feature. Start at [`features/INDEX.md`](features/INDEX.md). |
-| [`design/`](design/) | Design system — color/type tokens, UI kits, fonts, icons. |
-| [`docs/`](docs/) | Release process, store listing, privacy policy, data-safety + content-rating sources. |
+| [`android/`](android/) | The Android app: native Kotlin + Jetpack Compose. See [`android/README.md`](android/README.md). |
+| [`ios/`](ios/) | The iPhone app: planned, native SwiftUI, not started. See [`ios/README.md`](ios/README.md) for the layout and what it waits on. |
+| [`features/`](features/) | Canonical product + technical spec, one folder per feature, shared by both apps. Start at [`features/INDEX.md`](features/INDEX.md). |
+| [`design/`](design/) | Design system, shared by both apps: color/type tokens, UI kits, fonts, icons. |
+| [`docs/`](docs/) | Release process, store listing, privacy policy, data-safety + content-rating sources. Google Play today; App Store material goes in `docs/ios/`. |
 | [`scripts/`](scripts/) | Build/release helper scripts (e.g. `smoke-test-release.sh`). |
-| `package.json` | Convenience `yarn` shortcuts for on-device dev (`phone:build`, `phone:run`, `phone:logcat`, …). |
+| `package.json` | Convenience `yarn` shortcuts for on-device dev: `android:*` (`android:build`, `android:run`, `android:logcat`, …) and `ios:*`. |
 
 ## Tech stack
 
-Android-only (iOS can't access call logs), min SDK 31 (Android 12), Kotlin 2.0 + Jetpack Compose (Material 3), Room for storage, JDK 17 / AGP 8.7 / Gradle 8.11. Full summary in [`features/_foundations/stack.md`](features/_foundations/stack.md), with the catalog as ground truth in `android/gradle/libs.versions.toml`.
+Android first. The iPhone app is planned but waits on a product decision, because iOS can't read call history ([`ios/README.md`](ios/README.md)). Android: min SDK 31 (Android 12), Kotlin 2.0 + Jetpack Compose (Material 3), Room for storage, JDK 17 / AGP 8.7 / Gradle 8.11. Full summary in [`features/_foundations/stack.md`](features/_foundations/stack.md), with the catalog as ground truth in `android/gradle/libs.versions.toml`.
 
 ## Development
 
 Build and run instructions live in [`android/README.md`](android/README.md). Quick on-device loop from the repo root:
 
 ```sh
-yarn phone:run      # assemble debug, install over USB, launch
-yarn phone:logcat   # tail the app's logs
+yarn android:run      # assemble debug, install over USB, launch
+yarn android:logcat   # tail the app's logs
 ```
 
 ### How changes get made
@@ -81,13 +82,13 @@ Most work here happens in AI sessions, so the process is written down rather tha
 
 ### Conventions check
 
-Rule citations, PII-free layers, and doc links are enforced by a dependency-free script — the same one CI runs:
+Rule citations, PII-free layers, and doc links are enforced by a dependency-free script, the same one CI runs on every change (the **Conventions** workflow):
 
 ```sh
 python3 scripts/check-conventions.py
 ```
 
-It fails on a `rules.md` citation that names no rule, a logging call in a PII-bearing layer (`ui`, `domain`, `data`, `nav`), or a dangling relative link in a Markdown file. Undocumented requirement IDs are ratcheted against `scripts/conventions-baseline.json`: existing debt is tolerated, new debt is not. After documenting some, re-run with `--update-baseline` in the same PR.
+It scans Kotlin under `android/` and Swift under `ios/`. It fails on a `rules.md` citation that names no rule, a logging call in a PII-bearing layer (`ui`, `domain`, `data`, `nav` on Android; `UI`, `Domain`, `Data`, `Nav` on iOS), a badge (rules.md Design 9), or a dangling relative link in a Markdown file. Undocumented requirement IDs are ratcheted against `scripts/conventions-baseline.json`: existing debt is tolerated, new debt is not. After documenting some, re-run with `--update-baseline` in the same PR.
 
 ### Code style (ktlint)
 

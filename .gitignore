@@ -8,6 +8,25 @@ android/.idea/
 android/.cxx/
 *.iml
 
+# iOS / Xcode (ios/)
+ios/build/
+ios/DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+ios/Pods/
+ios/.build/
+ios/fastlane/report.xml
+ios/fastlane/Preview.html
+ios/fastlane/screenshots/
+ios/fastlane/test_output/
+
+# Apple signing: NEVER commit
+*.p12
+*.mobileprovision
+*.cer
+AuthKey_*.p8
+
 # Signing — NEVER commit
 *.keystore
 *.jks

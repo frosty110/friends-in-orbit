@@ -1,10 +1,19 @@
 name: Android CI
 
+# Runs only when the Android app or this workflow changes. Docs, design and
+# iOS changes do not need a JDK, an SDK and a full Gradle run; the repo-wide
+# conventions + docs gate runs on every change from conventions.yml instead.
 on:
   push:
     branches: [ main ]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
   pull_request:
     branches: [ main ]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
 
 jobs:
   build:
@@ -21,16 +30,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
-
-      # GATE: documentation + convention checks (features/_foundations/rules.md).
-      # Dependency-free and sub-second, so it runs first — a dangling rule
-      # citation or a log call in a PII-bearing layer fails here in seconds
-      # instead of after JDK + SDK setup and a full Gradle run. The
-      # requirement-ID leg is a ratchet against scripts/conventions-baseline.json:
-      # pre-existing debt is tolerated, growing it is not.
-      - name: Conventions + docs
-        working-directory: .
-        run: python3 scripts/check-conventions.py
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5

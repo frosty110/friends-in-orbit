@@ -1,19 +1,22 @@
 {
   "name": "my-orbit-scripts",
   "private": true,
-  "description": "Convenience scripts for the Orbit Android project. The real project is android/ (Gradle). This package.json exists only so `yarn <script>` is available as a developer shortcut. Install id: io.github.frosty110.orbit (debug suffix .debug); code namespace stays app.orbit.",
+  "description": "Convenience scripts for the Orbit apps. The real projects are android/ (Gradle) and, once it exists, ios/ (Xcode). This package.json exists only so `yarn <script>` is available as a developer shortcut: android:* for the Android app, ios:* for the iPhone app. Android install id: io.github.frosty110.orbit (debug suffix .debug); code namespace stays app.orbit.",
   "scripts": {
-    "phone:build": "cd android && ./gradlew assembleDebug",
-    "phone:install": "cd android && ./gradlew assembleDebug && adb -d install -r app/build/outputs/apk/debug/app-debug.apk",
-    "phone:run": "yarn phone:install && adb -d shell am start -n io.github.frosty110.orbit.debug/app.orbit.MainActivity",
-    "phone:uninstall": "adb -d uninstall io.github.frosty110.orbit.debug",
-    "phone:logcat": "adb -d logcat -s app.orbit:V AndroidRuntime:E",
-    "phone:logcat:all": "adb -d logcat --pid=$(adb -d shell pidof io.github.frosty110.orbit.debug)",
-    "phone:clear": "adb -d shell pm clear io.github.frosty110.orbit.debug",
-    "emu:install": "cd android && ./gradlew assembleDebug && adb -e install -r app/build/outputs/apk/debug/app-debug.apk",
-    "emu:run": "yarn emu:install && adb -e shell am start -n io.github.frosty110.orbit.debug/app.orbit.MainActivity",
-    "emu:start": "nohup \"$HOME/Library/Android/sdk/emulator/emulator\" -avd orbit -no-snapshot-save -no-boot-anim > /tmp/emulator.log 2>&1 & echo 'emulator booting — adb devices will show it in ~30s'",
-    "devices": "adb devices -l"
+    "android:build": "cd android && ./gradlew assembleDebug",
+    "android:install": "cd android && ./gradlew assembleDebug && adb -d install -r app/build/outputs/apk/debug/app-debug.apk",
+    "android:run": "yarn android:install && adb -d shell am start -n io.github.frosty110.orbit.debug/app.orbit.MainActivity",
+    "android:uninstall": "adb -d uninstall io.github.frosty110.orbit.debug",
+    "android:logcat": "adb -d logcat -s app.orbit:V AndroidRuntime:E",
+    "android:logcat:all": "adb -d logcat --pid=$(adb -d shell pidof io.github.frosty110.orbit.debug)",
+    "android:clear": "adb -d shell pm clear io.github.frosty110.orbit.debug",
+    "android:emu:install": "cd android && ./gradlew assembleDebug && adb -e install -r app/build/outputs/apk/debug/app-debug.apk",
+    "android:emu:run": "yarn android:emu:install && adb -e shell am start -n io.github.frosty110.orbit.debug/app.orbit.MainActivity",
+    "android:emu:start": "nohup \"$HOME/Library/Android/sdk/emulator/emulator\" -avd orbit -no-snapshot-save -no-boot-anim > /tmp/emulator.log 2>&1 & echo 'emulator booting — adb devices will show it in ~30s'",
+    "android:devices": "adb devices -l",
+    "ios:open": "open ios/Orbit.xcodeproj",
+    "ios:build": "xcodebuild build -project ios/Orbit.xcodeproj -scheme Orbit -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO",
+    "ios:test": "udid=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\\(([0-9A-F-]{36})\\)' | grep -oE '[0-9A-F-]{36}') && xcodebuild test -project ios/Orbit.xcodeproj -scheme Orbit -destination \"id=$udid\" CODE_SIGNING_ALLOWED=NO"
   },
   "packageManager": "yarn@4.9.4+sha512.7b1cb0b62abba6a537b3a2ce00811a843bea02bcf53138581a6ae5b1bf563f734872bd47de49ce32a9ca9dcaff995aa789577ffb16811da7c603dcf69e73750b"
 }

@@ -18,6 +18,12 @@ ratchet over pre-existing debt, so the build goes red only if the debt grows.
                                             (rules.md Design 9, NOTIF-17)
   D. Undocumented requirement IDs (ratchet) — count may fall, never rise
 
+Platforms. The Android app (android/, Kotlin) and the iPhone app (ios/, Swift)
+are both scanned. A, B, D and G apply to both: rule citations, PII-free layers,
+requirement IDs and badges are product rules, not Kotlin ones. F reads a
+Compose theme API and stays Android-only until the iOS theme exists. ios/ holds
+no Swift yet (see ios/README.md), so today the Swift legs scan nothing.
+
 Usage:
     python3 scripts/check-conventions.py            # check, exit 1 on failure
     python3 scripts/check-conventions.py --update-baseline
@@ -41,6 +47,9 @@ PAGE_VIEWS_DIR = ROOT / "features" / "page-views"
 BASELINE = Path(__file__).resolve().parent / "conventions-baseline.json"
 
 KOTLIN_ROOTS = [ROOT / "android" / "app" / "src"]
+# The iPhone app. Its layer folders (UI/, Domain/, Data/, Nav/) are planned in
+# ios/README.md; B finds them by name, so they need not exist yet.
+SWIFT_ROOTS = [ROOT / "ios"]
 DOC_ROOTS = [ROOT / "features", ROOT / "docs", ROOT / "design", ROOT / "vision"]
 DOC_FILES_EXTRA = [ROOT / "README.md", ROOT / "DESIGN.md", ROOT / "CLAUDE.md"]
 
@@ -50,6 +59,11 @@ DOC_FILES_EXTRA = [ROOT / "README.md", ROOT / "DESIGN.md", ROOT / "CLAUDE.md"]
 # logs structured non-PII events and is deliberately not listed.
 PII_FREE_PACKAGES = ["ui", "domain", "data", "nav"]
 LOGGING_CALL = re.compile(r"\bTimber\s*\.|\bandroid\.util\.Log\b|(?<![\w.])Log\.[dviwe]\s*\(|(?<![\w.])println\s*\(")
+# Swift's ways to write a log line. A `Logger(...)` built in a PII-bearing layer
+# is the smell on its own: its `.debug(...)` calls look like any other method.
+SWIFT_LOGGING_CALL = re.compile(
+    r"(?<![\w.])(?:print|debugPrint|dump|NSLog|os_log)\s*\(|(?<![\w.])Logger\s*\("
+)
 
 # `rules.md §Design 3`, `rules.md Design 3`, `rules.md design rule 5`,
 # `rules.md Code 4` — and the bare `§Design 5` form used once in source.
@@ -98,6 +112,18 @@ BADGE_PATTERNS = [
 CHANNEL_BUILT = re.compile(r"\bNotificationChannel\s*\(|\bNotificationChannelCompat\.Builder\s*\(")
 CHANNEL_NO_DOT = re.compile(r"setShowBadge\(\s*false\s*\)")
 
+# The same rule in Swift. `.badge` covers SwiftUI's `.badge(...)` modifier, a
+# notification's `content.badge = ...`, and asking for `.badge` permission in
+# `requestAuthorization(options:)`: an app that asks to badge will. The rest set
+# the icon's count directly, or name a function for one.
+SWIFT_BADGE_PATTERNS = [
+    (re.compile(r"\.badge\b"), "badge modifier, option or count"),
+    (re.compile(r"\bapplicationIconBadgeNumber\b|\bsetBadgeCount\s*\("), "app icon badge"),
+    (re.compile(r"\bfunc\s+(?:\w*Badge\w*|badge\w*)\s*[(<]"), "badge-named function"),
+]
+
+ONE_LINE_STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
+
 # A Kotlin char literal: 'a', '\n', a '\u' escape, and the '"' that must not open a string.
 CHAR_LITERAL = re.compile(r"'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'")
 
@@ -108,6 +134,19 @@ def kotlin_files() -> list[Path]:
         if root.exists():
             out.extend(sorted(root.rglob("*.kt")))
     return out
+
+
+def swift_files() -> list[Path]:
+    out: list[Path] = []
+    for root in SWIFT_ROOTS:
+        if root.exists():
+            out.extend(sorted(root.rglob("*.swift")))
+    return out
+
+
+def code_files() -> list[Path]:
+    """Every app source file, both platforms: what A and D scan."""
+    return kotlin_files() + swift_files()
 
 
 def doc_files() -> list[Path]:
@@ -138,7 +177,7 @@ def check_citations() -> list[str]:
         return [f"{rel(RULES_DOC)} defines no rules — expected `**Design N — …**` headings."]
 
     failures = []
-    for path in kotlin_files():
+    for path in code_files():
         body = path.read_text(encoding="utf-8", errors="replace")
         cited = set()
         for pattern in (CITE_NEAR_RULES, CITE_SECTION):
@@ -175,6 +214,23 @@ def check_pii_layers() -> list[str]:
                         f"{rel(path)}:{lineno}: logging call in a PII-bearing layer "
                         f"(rules.md Code 4) — {stripped[:70]}"
                     )
+    # Swift: a file is in a PII-bearing layer when any folder above it, inside
+    # ios/, is named for one (`ios/Orbit/Domain/...`), in any case.
+    for path in swift_files():
+        layers = {part.lower() for part in path.relative_to(ROOT / "ios").parts[:-1]}
+        if not layers & set(PII_FREE_PACKAGES):
+            continue
+        for lineno, line in enumerate(
+            path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
+        ):
+            stripped = line.strip()
+            if stripped.startswith(("*", "//", "/*")):
+                continue
+            if SWIFT_LOGGING_CALL.search(line):
+                failures.append(
+                    f"{rel(path)}:{lineno}: logging call in a PII-bearing layer "
+                    f"(rules.md Code 4): {stripped[:70]}"
+                )
     return failures
 
 
@@ -342,40 +398,60 @@ def check_no_badges() -> list[str]:
     failures = []
     base = ROOT / "android" / "app" / "src" / "main" / "java" / "app" / "orbit"
     for path in sorted(base.rglob("*.kt")):
-        raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        code_lines, clean = kotlin_code_lines("\n".join(raw_lines))
-        if not clean:
-            failures.append(
-                f"{rel(path)}: ends inside a block comment or a raw string, so the badge "
-                f"check (rules.md Design 9) cannot tell code from comment here"
-            )
-            continue
-        for lineno, (code, line) in enumerate(zip(code_lines, raw_lines), 1):
-            for pattern, what in BADGE_PATTERNS:
-                m = pattern.search(code)
-                if m:
-                    failures.append(
-                        f"{rel(path)}:{lineno}: {what} `{m.group(0).strip()}`; "
-                        f"rules.md Design 9 allows no badges: {line.strip()[:70]}"
-                    )
-                    break
-        code = "\n".join(code_lines)
-        built = len(CHANNEL_BUILT.findall(code))
-        if built > len(CHANNEL_NO_DOT.findall(code)):
-            failures.append(
-                f"{rel(path)}: builds {built} notification channel(s) with fewer "
-                f"`setShowBadge(false)` calls, and Android's default puts a dot on "
-                f"Orbit's icon (rules.md Design 9, NOTIF-17)"
-            )
+        failures.extend(badge_failures(path, BADGE_PATTERNS))
+    # Swift's comments and strings read the same way for this purpose (`//`,
+    # nested `/* */`, `"..."`, `"""..."""`), so the Kotlin reader serves it.
+    # Raw strings (`#"..."#`) are not parsed; a quote inside one pairs off on
+    # its own line, as a template's does in Kotlin.
+    for path in swift_files():
+        failures.extend(badge_failures(path, SWIFT_BADGE_PATTERNS, blank_strings=True))
+    return failures
+
+
+def badge_failures(path: Path, patterns: list, blank_strings: bool = False) -> list[str]:
+    """One source file's Design 9 findings, against its language's patterns.
+
+    blank_strings empties every one-line string literal before matching. Swift
+    needs it because `.badge` is short enough to turn up in prose inside a
+    string; no Kotlin pattern does, and the Kotlin leg is left as it was.
+    """
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    code_lines, clean = kotlin_code_lines("\n".join(raw_lines))
+    if not clean:
+        return [
+            f"{rel(path)}: ends inside a block comment or a raw string, so the badge "
+            f"check (rules.md Design 9) cannot tell code from comment here"
+        ]
+    failures = []
+    for lineno, (code, line) in enumerate(zip(code_lines, raw_lines), 1):
+        if blank_strings:
+            code = ONE_LINE_STRING.sub('""', code)
+        for pattern, what in patterns:
+            m = pattern.search(code)
+            if m:
+                failures.append(
+                    f"{rel(path)}:{lineno}: {what} `{m.group(0).strip()}`; "
+                    f"rules.md Design 9 allows no badges: {line.strip()[:70]}"
+                )
+                break
+    # Android only: a notification channel puts a dot on the icon unless told not to.
+    code = "\n".join(code_lines)
+    built = len(CHANNEL_BUILT.findall(code))
+    if built > len(CHANNEL_NO_DOT.findall(code)):
+        failures.append(
+            f"{rel(path)}: builds {built} notification channel(s) with fewer "
+            f"`setShowBadge(false)` calls, and Android's default puts a dot on "
+            f"Orbit's icon (rules.md Design 9, NOTIF-17)"
+        )
     return failures
 
 
 # ── D. Undocumented requirement IDs (ratchet) ──────────────────────────────────
 
 def collect_requirement_ids() -> tuple[set[str], set[str]]:
-    """Return (cited in Kotlin, defined in docs)."""
+    """Return (cited in app code, either platform; defined in docs)."""
     cited: set[str] = set()
-    for path in kotlin_files():
+    for path in code_files():
         body = path.read_text(encoding="utf-8", errors="replace")
         cited.update(f"{m.group(1)}-{m.group(2)}" for m in REQUIREMENT_ID.finditer(body))
 
@@ -398,7 +474,7 @@ def check_id_ratchet(update: bool, quiet: bool) -> list[str]:
                 {
                     "_comment": (
                         "Ratchet baseline for scripts/check-conventions.py. "
-                        "Requirement IDs cited in Kotlin but defined in no spec. "
+                        "Requirement IDs cited in app code but defined in no spec. "
                         "This number may fall, never rise — see "
                         "features/_foundations/rules.md 'Known documentation debt'."
                     ),

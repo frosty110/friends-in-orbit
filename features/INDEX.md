@@ -86,6 +86,7 @@ Every feature `README.md` follows this schema (enforced for agent retrieval pred
 ```
 
 **Ground truth** = verifiable external references (code, tests, build config). What you cross-check before acting.
+**Two platforms, one spec.** A feature README describes the product for both apps. The Android app (`android/`) came first, so an unlabelled code or test path means Android. When the iPhone app (`ios/`, planned) gets code for a feature, add `- iOS code:` and `- iOS tests:` lines under **Ground truth**, and write any behaviour that differs by platform as an `Android:` / `iOS:` pair in the section where it belongs. Never fork a second spec for one platform.
 **The feature README itself is canonical** for its feature — no header field needed to assert that; it is derivable from the file's location under `features/`.
 **Historical provenance** (where content came from) is not tracked in-file; git history is the archaeological record.
 

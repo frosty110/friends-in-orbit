@@ -1,0 +1,60 @@
+name: iOS CI
+
+# The iPhone app (ios/). Not started yet: until ios/Orbit.xcodeproj exists the
+# job says so and passes, so the workflow is ready the day the project lands.
+# See ios/README.md for the planned layout. The repo is public, so macOS
+# runner minutes are free.
+#
+# Not verified: written in a session with no Xcode and no macOS runner. Check
+# the first real run, the simulator pick especially, when the project lands.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    defaults:
+      run:
+        working-directory: ios
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Find the Xcode project
+        id: project
+        run: |
+          if [ -f Orbit.xcodeproj/project.pbxproj ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::ios/Orbit.xcodeproj does not exist yet, so there is nothing to build. See ios/README.md."
+          fi
+
+      # Simulator names change with every Xcode release, so take the first
+      # available iPhone rather than naming one.
+      - name: Unit tests
+        if: steps.project.outputs.exists == 'true'
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, ds in devices.items() if "iOS" in runtime
+                     for d in ds if d["name"].startswith("iPhone")))')
+          xcodebuild test \
+            -project Orbit.xcodeproj \
+            -scheme Orbit \
+            -destination "id=$udid" \
+            CODE_SIGNING_ALLOWED=NO
