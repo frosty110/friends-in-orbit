@@ -147,6 +147,25 @@ class WidgetUpdateSchedulerTest {
         assertEquals(0L, infos.single().initialDelayMillis, "refreshNow must not wait out the debounce")
     }
 
+    /**
+     * WIDGET-18: Undo leaves by a redraw of its own, which the refresh every
+     * write asks for must not replace, and which a reset cancels.
+     */
+    @Test
+    fun undoExpiry_waitsOutTheOffer_besideTheDebouncedRefresh() {
+        WidgetUpdateScheduler.scheduleUndoExpiry(context)
+        WidgetUpdateScheduler.scheduleImmediate(context)
+
+        val expiry = wm.getWorkInfosForUniqueWork(WidgetUpdateScheduler.UNDO_EXPIRY_WORK).get().single()
+        assertEquals(WorkInfo.State.ENQUEUED, expiry.state)
+        assertEquals(10_000L, expiry.initialDelayMillis)
+
+        WidgetUpdateScheduler.cancelAll(context)
+
+        val after = wm.getWorkInfosForUniqueWork(WidgetUpdateScheduler.UNDO_EXPIRY_WORK).get()
+        assertEquals(true, after.all { it.state == WorkInfo.State.CANCELLED })
+    }
+
     /** cancelAll() cancels both the one-time and periodic work names. */
     @Test
     fun cancelAll_cancelsBothWorkNames() {

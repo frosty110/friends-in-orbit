@@ -20,6 +20,8 @@
 //   dialer, as on Card view (CARD-01). A stray tap on a widget used to dial.
 // - WIDGET-17 Later, left of Call as on the card, moves the lead person out
 //   and brings the next one up, without opening Orbit (2026-12-25).
+// - WIDGET-18 for ten seconds after a Later the widget offers Undo, away from
+//   Later so that skipping several people in a row never hits it (2026-12-30).
 // - WIDGET-10 the empty state says "All quiet for now."
 // - WIDGET-14 a widget whose list is archived or deleted says "Choose a list"
 //   and opens its settings, rather than quietly showing every list (2026-11-09).
@@ -75,9 +77,10 @@ import app.orbit.ui.theme.WidgetSpacing
 /**
  * "Next call": one person, arranged for the widget's size. [onEmptyTap] is
  * the empty state's tap: Orbit, or the deck of the widget's one list.
+ * [undoToken] is the Later there is to take back, if any (WIDGET-18).
  */
 @Composable
-fun NextCallBody(people: List<WidgetPerson>, onEmptyTap: Action) {
+fun NextCallBody(people: List<WidgetPerson>, onEmptyTap: Action, undoToken: Long? = null) {
     val lead = people.firstOrNull()
     if (lead == null) {
         EmptyState(onEmptyTap)
@@ -86,13 +89,13 @@ fun NextCallBody(people: List<WidgetPerson>, onEmptyTap: Action) {
     val size = LocalSize.current
     val layout = nextCallLayout(size)
     WidgetFrame(strip = layout == WidgetLayout.STRIP) {
-        LeadPerson(lead, layout)
+        LeadPerson(lead, layout, undoToken)
     }
 }
 
 /** "Call suggestions": the lead person and, where there is room, up to two more. */
 @Composable
-fun SuggestionsBody(people: List<WidgetPerson>, onEmptyTap: Action) {
+fun SuggestionsBody(people: List<WidgetPerson>, onEmptyTap: Action, undoToken: Long? = null) {
     val lead = people.firstOrNull()
     if (lead == null) {
         EmptyState(onEmptyTap)
@@ -105,7 +108,7 @@ fun SuggestionsBody(people: List<WidgetPerson>, onEmptyTap: Action) {
         when (layout) {
             WidgetLayout.SPLIT -> Row(modifier = GlanceModifier.fillMaxSize()) {
                 Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-                    LeadPerson(lead, splitLeadLayout(size))
+                    LeadPerson(lead, splitLeadLayout(size), undoToken)
                 }
                 Divider()
                 Column(
@@ -124,11 +127,11 @@ fun SuggestionsBody(people: List<WidgetPerson>, onEmptyTap: Action) {
                 modifier = GlanceModifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LeadPerson(lead, WidgetLayout.WIDE)
+                LeadPerson(lead, WidgetLayout.WIDE, undoToken)
                 Spacer(GlanceModifier.height(WidgetSpacing.x2.dp))
                 others.forEach { OtherPerson(it, withCall = true) }
             }
-            else -> LeadPerson(lead, layout)
+            else -> LeadPerson(lead, layout, undoToken)
         }
     }
 }
@@ -169,9 +172,14 @@ private fun WidgetFrame(
 
 // ─── The lead person ─────────────────────────────────────────────────────────
 
-/** The person a widget leads with, in the arrangement [layout] asks for. */
+/**
+ * The person a widget leads with, in the arrangement [layout] asks for. While
+ * there is an [undoToken], the arrangements with a free top corner put Undo in
+ * it; in the one-row ones it stands in for the face, the only place that takes
+ * room from neither the name nor the buttons.
+ */
 @Composable
-private fun LeadPerson(person: WidgetPerson, layout: WidgetLayout) {
+private fun LeadPerson(person: WidgetPerson, layout: WidgetLayout, undoToken: Long?) {
     val context = LocalContext.current
     val size = LocalSize.current
     val openLabel = context.getString(R.string.widget_open_person, person.name)
@@ -183,7 +191,7 @@ private fun LeadPerson(person: WidgetPerson, layout: WidgetLayout) {
             modifier = body.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PersonAvatar(person, WidgetSizes.avatarSmall)
+            FaceOrUndo(person, WidgetSizes.avatarSmall, undoToken.takeIf { showsLater(size, layout) })
             if (stripShowsName(size)) {
                 Spacer(GlanceModifier.width(WidgetSpacing.x3.dp))
                 Name(person, maxLines = 1, modifier = GlanceModifier.defaultWeight())
@@ -206,7 +214,7 @@ private fun LeadPerson(person: WidgetPerson, layout: WidgetLayout) {
             modifier = body.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PersonAvatar(person, WidgetSizes.avatarMedium)
+            FaceOrUndo(person, WidgetSizes.avatarMedium, undoToken)
             Spacer(GlanceModifier.width(WidgetSpacing.x3.dp))
             Name(person, maxLines = 2, modifier = GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(WidgetSpacing.x2.dp))
@@ -217,42 +225,46 @@ private fun LeadPerson(person: WidgetPerson, layout: WidgetLayout) {
 
         WidgetLayout.HERO -> {
             val avatar = heroAvatarDp(size)
-            Column(
-                modifier = body.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                PersonAvatar(person, avatar)
-                Spacer(GlanceModifier.height(WidgetSpacing.x2.dp))
-                Name(
-                    person,
-                    maxLines = if (avatar == WidgetSizes.avatarLarge) 2 else 1,
-                    align = TextAlign.Center,
-                )
-                Spacer(GlanceModifier.height(WidgetSpacing.x2.dp))
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            UndoInCorner(undoToken) {
+                Column(
+                    modifier = body.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    LaterButton(person)
-                    Spacer(GlanceModifier.width(WidgetSpacing.x2.dp))
-                    // Whatever Later leaves of the row, so the pair spans the
-                    // card at every width.
-                    CallButton(person, labelled = true, modifier = GlanceModifier.defaultWeight())
+                    PersonAvatar(person, avatar)
+                    Spacer(GlanceModifier.height(WidgetSpacing.x2.dp))
+                    Name(
+                        person,
+                        maxLines = if (avatar == WidgetSizes.avatarLarge) 2 else 1,
+                        align = TextAlign.Center,
+                    )
+                    Spacer(GlanceModifier.height(WidgetSpacing.x2.dp))
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LaterButton(person)
+                        Spacer(GlanceModifier.width(WidgetSpacing.x2.dp))
+                        // Whatever Later leaves of the row, so the pair spans the
+                        // card at every width.
+                        CallButton(person, labelled = true, modifier = GlanceModifier.defaultWeight())
+                    }
                 }
             }
         }
 
-        WidgetLayout.PANE -> Column(modifier = body.fillMaxSize()) {
-            PersonAvatar(person, WidgetSizes.avatarSmall)
-            Spacer(GlanceModifier.height(WidgetSpacing.x1.dp))
-            Name(person, maxLines = 1)
-            Spacer(GlanceModifier.defaultWeight())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LaterButton(person)
-                Spacer(GlanceModifier.width(WidgetSpacing.x1.dp))
-                CallButton(person, labelled = false)
+        WidgetLayout.PANE -> UndoInCorner(undoToken) {
+            Column(modifier = body.fillMaxSize()) {
+                PersonAvatar(person, WidgetSizes.avatarSmall)
+                Spacer(GlanceModifier.height(WidgetSpacing.x1.dp))
+                Name(person, maxLines = 1)
+                Spacer(GlanceModifier.defaultWeight())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LaterButton(person)
+                    Spacer(GlanceModifier.width(WidgetSpacing.x1.dp))
+                    CallButton(person, labelled = false)
+                }
             }
         }
 
@@ -365,6 +377,45 @@ private fun LaterButton(person: WidgetPerson) {
     ) {
         Image(
             provider = ImageProvider(R.drawable.ph_arrow_left),
+            contentDescription = null,
+            modifier = GlanceModifier.size(WidgetSizes.icon.dp),
+            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+        )
+    }
+}
+
+/** [content], with Undo in its top end corner while there is one. */
+@Composable
+private fun UndoInCorner(undoToken: Long?, content: @Composable () -> Unit) {
+    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+        content()
+        if (undoToken != null) UndoButton(undoToken)
+    }
+}
+
+/** The face, or Undo in its place while there is one. */
+@Composable
+private fun FaceOrUndo(person: WidgetPerson, sizeDp: Int, undoToken: Long?) {
+    if (undoToken != null) UndoButton(undoToken) else PersonAvatar(person, sizeDp)
+}
+
+/**
+ * WIDGET-18: takes back the Later just made on this widget ([UndoLaterAction]).
+ * A bare muted icon, quieter than Later, since it is about someone the widget
+ * no longer shows.
+ */
+@Composable
+private fun UndoButton(undoToken: Long) {
+    val undoLabel = LocalContext.current.getString(R.string.widget_undo_later)
+    Box(
+        modifier = GlanceModifier
+            .size(WidgetSizes.tapMin.dp)
+            .clickable(actionRunCallback<UndoLaterAction>(actionParametersOf(UndoTokenKey to undoToken)))
+            .semantics { contentDescription = undoLabel },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ph_arrow_counter_clockwise),
             contentDescription = null,
             modifier = GlanceModifier.size(WidgetSizes.icon.dp),
             colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),

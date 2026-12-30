@@ -117,6 +117,18 @@ class PlatformSurfacesGalleryTest {
                 }
             }
 
+            // WIDGET-18: Undo in the corner, and in the face's place.
+            for (size in listOf(WidgetBreakpoints.Hero, DpSize(200.dp, 220.dp), DpSize(330.dp, 120.dp), DpSize(300.dp, 64.dp))) {
+                renderWidget("next-call-undo-${tag(size)}-$mode", size, bucketFor(size, WidgetBreakpoints.nextCall)) {
+                    NextCallBody(people.take(1), openApp(), undoToken = 1L)
+                }
+            }
+            for (size in listOf(WidgetBreakpoints.SplitTall, DpSize(330.dp, 170.dp), DpSize(330.dp, 260.dp))) {
+                renderWidget("suggestions-undo-${tag(size)}-$mode", size, bucketFor(size, WidgetBreakpoints.suggestions)) {
+                    SuggestionsBody(initialsFirst, openApp(), undoToken = 1L)
+                }
+            }
+
             for (size in listOf(DpSize(170.dp, 180.dp), DpSize(330.dp, 170.dp), DpSize(300.dp, 64.dp))) {
                 val bucket = bucketFor(size, WidgetBreakpoints.suggestions)
                 renderWidget("empty-${tag(size)}-$mode", size, bucket) {

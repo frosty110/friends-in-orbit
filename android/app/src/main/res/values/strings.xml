@@ -26,6 +26,11 @@
     <!-- A toast after Later when the widget still shows the same person,
          because everyone else comes up after them even so. -->
     <string name="widget_later_still_leads">Moved to later. They\'re still the next one up.</string>
+    <!-- WIDGET-18: TalkBack label of Undo, an icon with no word on it. No name:
+         the widget already shows someone else. -->
+    <string name="widget_undo_later">Undo, and bring the last person back</string>
+    <!-- A toast when that person was moved or called since. -->
+    <string name="widget_undo_too_late">Can\'t undo that now. Something changed since.</string>
     <!-- TalkBack label of the empty widget: what it says, then what a tap does. -->
     <string name="widget_empty_a11y">All quiet for now. Open Orbit</string>
     <!-- Sample people in the widget picker previews (WIDGET-09). Their
