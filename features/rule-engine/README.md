@@ -5,6 +5,8 @@
 **Ground truth:**
 - Code: `android/app/src/main/java/app/orbit/domain/rule/` (`RuleEngine.kt`, `KeepInTouchEngine.kt`, `LateNightEngine.kt`, `EnergizeEngine.kt`, `EngineFactory.kt`, `RuleParams.kt`, `RuleContext.kt`, `ContactSnapshot.kt`, `OverrideResolver.kt`, `RuleInterval.kt`)
 - Tests: `android/app/src/test/java/app/orbit/domain/rule/` (`KeepInTouchEngineTest`, `LateNightEngineTest`, `EnergizeEngineTest`, `OverrideResolverTest`, `RuleParamsSerializationTest`, `RuleIntervalTest`)
+- iOS code: `ios/OrbitCore/Sources/OrbitCore/Domain/Rule/` (a port of the above; the three engines share one body, `cooldownNextDue`, instead of three copies kept in lockstep)
+- iOS tests: `ios/OrbitCore/Tests/OrbitCoreTests/` (`KeepInTouchEngineTests`, `LateNightEngineTests`, `EnergizeEngineTests`, `RuleParamsTests`; the JSON tests use Android's stored format, so params read the same on both platforms)
 
 ---
 

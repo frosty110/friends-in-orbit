@@ -1,6 +1,6 @@
 # Orbit
 
-An Android app for calling the people you keep meaning to call. An iPhone version is planned in [`ios/`](ios/README.md).
+An Android app for calling the people you keep meaning to call. An iPhone version is being built in [`ios/`](ios/README.md).
 
 Orbit organizes your contacts into mood and context-based lists and surfaces one person at a time with a simple yes-or-no decision — removing the "who should I call right now?" friction so reaching out happens more often.
 
@@ -52,7 +52,7 @@ Targeting a **v1.0.0** Play Store release. The UI shell and rule engine are in p
 | --- | --- |
 | [`CLAUDE.md`](CLAUDE.md) | Working contract for AI sessions — read first if you're an agent. |
 | [`android/`](android/) | The Android app: native Kotlin + Jetpack Compose. See [`android/README.md`](android/README.md). |
-| [`ios/`](ios/) | The iPhone app: planned, native SwiftUI, not started. See [`ios/README.md`](ios/README.md) for the layout and what it waits on. |
+| [`ios/`](ios/) | The iPhone app: native SwiftUI, early. See [`ios/README.md`](ios/README.md) for the layout, the steps and what is done. |
 | [`features/`](features/) | Canonical product + technical spec, one folder per feature, shared by both apps. Start at [`features/INDEX.md`](features/INDEX.md). |
 | [`design/`](design/) | Design system, shared by both apps: color/type tokens, UI kits, fonts, icons. |
 | [`docs/`](docs/) | Release process, store listing, privacy policy, data-safety + content-rating sources. Google Play today; App Store material goes in `docs/ios/`. |
@@ -61,7 +61,7 @@ Targeting a **v1.0.0** Play Store release. The UI shell and rule engine are in p
 
 ## Tech stack
 
-Android first. The iPhone app is planned but waits on a product decision, because iOS can't read call history ([`ios/README.md`](ios/README.md)). Android: min SDK 31 (Android 12), Kotlin 2.0 + Jetpack Compose (Material 3), Room for storage, JDK 17 / AGP 8.7 / Gradle 8.11. Full summary in [`features/_foundations/stack.md`](features/_foundations/stack.md), with the catalog as ground truth in `android/gradle/libs.versions.toml`.
+Android first. The iPhone app is in its first steps; iOS can't read call history, so it logs the calls you start from Orbit and confirms them when you come back ([`ios/README.md`](ios/README.md), CALL-08 to CALL-12 in [`call-detection`](features/call-detection/README.md)). Android: min SDK 31 (Android 12), Kotlin 2.0 + Jetpack Compose (Material 3), Room for storage, JDK 17 / AGP 8.7 / Gradle 8.11. Full summary in [`features/_foundations/stack.md`](features/_foundations/stack.md), with the catalog as ground truth in `android/gradle/libs.versions.toml`.
 
 ## Development
 
