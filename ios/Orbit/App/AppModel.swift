@@ -27,6 +27,8 @@ final class AppModel {
     private let callObserver = CallObserver()
     private let policy: CallLoggingPolicy = ConfirmOnReturnPolicy()
     private var refreshingContacts = false
+    /// Someone the person tapped Call for while an earlier call still waited.
+    private var queuedCall: Contact?
 
     init(persistence: OrbitPersistence? = nil) {
         contactsAccess = contacts.access
@@ -130,8 +132,22 @@ final class AppModel {
 
     /// Remembers who is being called, then hands the number to the Phone app.
     func call(_ contact: Contact) {
-        let digits = contact.phoneNumber.filter { $0.isNumber || $0 == "+" }
-        guard let url = URL(string: "tel://\(digits)") else {
+        // Only one call waits at a time (CALL-10). If one is still waiting,
+        // ask about it first, then dial this one.
+        if let waiting = repository?.data.pendingCall {
+            queuedCall = contact
+            confirmingCall = waiting
+            suggestedAnswer = nil
+            return
+        }
+        dial(contact)
+    }
+
+    private func dial(_ contact: Contact) {
+        // Keep the pause (",") and wait (";") before an extension, so the
+        // extension is dialed after the number rather than joined onto it.
+        let dialable = contact.phoneNumber.filter { $0.isNumber || "+,;".contains($0) }
+        guard !dialable.isEmpty, let url = URL(string: "tel:\(dialable)") else {
             notice = "That number can't be called from here."
             return
         }
@@ -190,6 +206,12 @@ final class AppModel {
             notice = event?.source == .attempt ? "Attempt logged." : "Called \(name)."
         } catch {
             notice = "Couldn't log that call. Try again."
+            queuedCall = nil
+            return
+        }
+        if let next = queuedCall {
+            queuedCall = nil
+            dial(next)
         }
     }
 
@@ -197,6 +219,13 @@ final class AppModel {
     /// the policy drops it.
     func postponeAnswer() {
         confirmingCall = nil
+        // Calling someone new: only one call can wait, so the old one is
+        // dropped unlogged and the new call goes ahead (CALL-10).
+        if let next = queuedCall {
+            queuedCall = nil
+            guard attempt("Couldn't start the call. Try again.", { try $0.discardPendingCall() }) else { return }
+            dial(next)
+        }
     }
 
     /// A call made outside Orbit (CALL-12).
