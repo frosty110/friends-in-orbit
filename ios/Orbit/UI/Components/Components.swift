@@ -21,7 +21,8 @@ struct NoticeBar: View {
         .padding(.horizontal, OrbitTheme.Spacing.s4)
         .padding(.bottom, OrbitTheme.Spacing.s2)
         .task(id: text) {
-            try? await Task.sleep(for: .seconds(4))
+            // A newer notice cancels this task; then it must not clear that one.
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
             dismiss()
         }
     }

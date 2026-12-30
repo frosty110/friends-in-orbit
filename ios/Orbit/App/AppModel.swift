@@ -26,6 +26,7 @@ final class AppModel {
     private let contacts = ContactsReader()
     private let callObserver = CallObserver()
     private let policy: CallLoggingPolicy = ConfirmOnReturnPolicy()
+    private var refreshingContacts = false
 
     init(persistence: OrbitPersistence? = nil) {
         contactsAccess = contacts.access
@@ -33,6 +34,12 @@ final class AppModel {
             repository = try OrbitRepository(persistence: persistence ?? FilePersistence.standard())
         } catch {
             loadFailure = "Orbit couldn't open your saved lists. Nothing was changed."
+        }
+        // A call can end while Orbit is already in front (the person came
+        // back mid-call and the policy said wait). Ask then, not only on the
+        // next return.
+        callObserver.onEnded = { [weak self] in
+            MainActor.assumeIsolated { self?.checkPendingCall() }
         }
     }
 
@@ -88,9 +95,7 @@ final class AppModel {
         do {
             var created: OrbitList?
             try perform { repo in
-                let list = try repo.createList(name: name, template: template)
-                try repo.add(contactIds: contactIds, toList: list.id)
-                created = list
+                created = try repo.createList(name: name, template: template, contactIds: contactIds)
             }
             return created
         } catch OrbitError.emptyListName {
@@ -144,6 +149,22 @@ final class AppModel {
     /// Orbit came back to the front: ask about a pending call, if the policy says to.
     func didBecomeActive() {
         contactsAccess = contacts.access
+        // Keep the address book current: people added since, and changed
+        // numbers, so Call dials what Contacts says now. Only once the first
+        // read has happened; the first one is the person's choice.
+        if contactsAccess == .granted, hasContacts, !refreshingContacts {
+            refreshingContacts = true
+            Task {
+                await readContacts()
+                refreshingContacts = false
+            }
+        }
+        checkPendingCall()
+    }
+
+    /// Asks about a pending call, logs it or drops it, as the policy says.
+    private func checkPendingCall() {
+        guard confirmingCall == nil else { return }
         guard let repository, let action = repository.returnAction(observation: callObserver.observation, policy: policy) else { return }
         switch action {
         case .ask(let pending, let suggested):

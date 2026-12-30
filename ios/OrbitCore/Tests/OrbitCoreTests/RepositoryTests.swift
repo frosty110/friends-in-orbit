@@ -19,6 +19,18 @@ final class RepositoryTests: XCTestCase {
         return repo.data.contacts.map(\.id)
     }
 
+    /// Codex on PR 31: the list and its people are one save.
+    func testAFailedSaveLeavesNoHalfMadeList() throws {
+        let ids = try seed(["Ana", "Ben"])
+        store.failNextSave = true
+        XCTAssertThrowsError(try repo.createList(name: "Family", contactIds: ids))
+        XCTAssertTrue(repo.lists.isEmpty)
+        XCTAssertTrue(repo.data.memberships.isEmpty)
+        let list = try repo.createList(name: "Family", contactIds: ids)
+        XCTAssertEqual(repo.lists.map(\.id), [list.id])
+        XCTAssertEqual(repo.memberCount(listId: list.id), 2)
+    }
+
     func testCreatingAListNeedsAName() {
         XCTAssertThrowsError(try repo.createList(name: "   ")) { XCTAssertEqual($0 as? OrbitError, .emptyListName) }
         XCTAssertTrue(repo.lists.isEmpty)

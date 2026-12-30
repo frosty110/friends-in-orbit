@@ -87,14 +87,18 @@ public final class OrbitRepository {
     // MARK: Lists
 
     @discardableResult
-    public func createList(name: String, template: RuleKind = .keepInTouch) throws -> OrbitList {
+    /// Makes a list and puts `contactIds` on it in one save, so a failed
+    /// save leaves neither an empty list nor half its people behind.
+    public func createList(name: String, template: RuleKind = .keepInTouch, contactIds: [Int64] = []) throws -> OrbitList {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw OrbitError.emptyListName }
+        let now = clock.now()
         var created: OrbitList?
         try mutate { d in
             let order = (d.lists.map(\.sortOrder).max() ?? -1) + 1
             let list = OrbitList(id: d.takeId(), name: trimmed, sortOrder: order, template: template)
             d.lists.append(list)
+            try Self.addMembers(contactIds, to: list.id, in: &d, at: now)
             created = list
         }
         return created!
@@ -114,13 +118,15 @@ public final class OrbitRepository {
     /// Adds people to a list. Someone already on it stays where they are.
     public func add(contactIds: [Int64], toList listId: Int64) throws {
         let now = clock.now()
-        try mutate { d in
-            guard d.lists.contains(where: { $0.id == listId }) else { throw OrbitError.listMissing }
-            for id in contactIds {
-                guard d.contacts.contains(where: { $0.id == id }) else { throw OrbitError.contactMissing }
-                if d.memberships.contains(where: { $0.contactId == id && $0.listId == listId }) { continue }
-                d.memberships.append(Membership(contactId: id, listId: listId, addedAt: now))
-            }
+        try mutate { d in try Self.addMembers(contactIds, to: listId, in: &d, at: now) }
+    }
+
+    private static func addMembers(_ contactIds: [Int64], to listId: Int64, in d: inout OrbitData, at now: Date) throws {
+        guard d.lists.contains(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+        for id in contactIds {
+            guard d.contacts.contains(where: { $0.id == id }) else { throw OrbitError.contactMissing }
+            if d.memberships.contains(where: { $0.contactId == id && $0.listId == listId }) { continue }
+            d.memberships.append(Membership(contactId: id, listId: listId, addedAt: now))
         }
     }
 

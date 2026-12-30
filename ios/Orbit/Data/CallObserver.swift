@@ -10,6 +10,8 @@ final class CallObserver: NSObject, CXCallObserverDelegate {
     private var trackedCall: UUID?
     private var connectedAt: Date?
     private(set) var observation: CallObservation?
+    /// Called on the main queue when the tracked call ends.
+    var onEnded: (() -> Void)?
 
     override init() {
         super.init()
@@ -32,6 +34,7 @@ final class CallObserver: NSObject, CXCallObserverDelegate {
         if call.hasEnded {
             let seconds = connectedAt.map { Int(Date().timeIntervalSince($0).rounded()) } ?? 0
             observation = .ended(connected: connectedAt != nil, connectedSeconds: seconds)
+            onEnded?()
         } else {
             if call.hasConnected, connectedAt == nil { connectedAt = Date() }
             observation = .inProgress
