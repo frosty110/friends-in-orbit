@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -388,6 +389,14 @@ internal fun GroupsPage(
     // draft last matched is saved with it, so after a rotation an unsaved
     // overlapping edit is kept, while a write that landed during the rotation
     // (a wheel still turning saves as it leaves) still replaces the draft.
+    // Bumped by Back to the usual groups, which stops any wheel still turning.
+    var restores by remember { mutableIntStateOf(0) }
+    // A wheel could settle in the frame between the press and the
+    // recomposition that drops it (ThresholdWheelRow's resetKey); its commit
+    // then carries the old generation and is ignored. Compose does not promise
+    // which runs first, and the tests cannot provoke that order, so this is a
+    // defence rather than a tested path (SettingsPagesTest says so too).
+    val generation = restores
     var seenSaved by rememberSaveable(stateSaver = PickerThresholdsSaver) { mutableStateOf(saved) }
     LaunchedEffect(saved) {
         if (saved != seenSaved) {
@@ -429,9 +438,12 @@ internal fun GroupsPage(
             helper = stringResource(R.string.settings_thresholds_percent_helper),
             value = commonlyTop,
             range = 5..50,
+            resetKey = restores,
             onCommit = {
-                commonlyTop = it
-                saveIfItFits()
+                if (generation == restores) {
+                    commonlyTop = it
+                    saveIfItFits()
+                }
             }
         )
         SettingsDivider()
@@ -441,9 +453,12 @@ internal fun GroupsPage(
             helper = stringResource(R.string.settings_thresholds_percent_helper),
             value = rarelyBottom,
             range = 10..90,
+            resetKey = restores,
             onCommit = {
-                rarelyBottom = it
-                saveIfItFits()
+                if (generation == restores) {
+                    rarelyBottom = it
+                    saveIfItFits()
+                }
             }
         )
         if (contradictionLine != null) {
@@ -464,9 +479,12 @@ internal fun GroupsPage(
             helper = stringResource(R.string.settings_thresholds_recently_added_helper),
             value = recentlyAdded,
             range = 1..3650,
+            resetKey = restores,
             onCommit = {
-                recentlyAdded = it
-                saveIfItFits()
+                if (generation == restores) {
+                    recentlyAdded = it
+                    saveIfItFits()
+                }
             },
             caption = { d -> dayLandmark(d) }
         )
@@ -477,9 +495,12 @@ internal fun GroupsPage(
             helper = stringResource(R.string.settings_thresholds_long_gap_helper),
             value = longGap,
             range = 1..3650,
+            resetKey = restores,
             onCommit = {
-                longGap = it
-                saveIfItFits()
+                if (generation == restores) {
+                    longGap = it
+                    saveIfItFits()
+                }
             },
             caption = { d -> dayLandmark(d) }
         )
@@ -490,6 +511,7 @@ internal fun GroupsPage(
         text = stringResource(R.string.settings_thresholds_restore),
         onClick = {
             val d = PickerThresholds.DEFAULT
+            restores++
             commonlyTop = d.commonlyTopPct
             rarelyBottom = d.rarelyBottomPct
             recentlyAdded = d.recentlyAddedDays

@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,7 +33,8 @@ import app.orbit.ui.theme.OrbitTheme
  *
  * [value] is the chosen number and [onCommit] fires once the wheel settles
  * on a new one, or, if the row leaves while the wheel is still turning, with
- * the number it shows then. The live, centred number stays inside this row: fed back to
+ * the number it shows then. A new [resetKey] stops a turning wheel without
+ * saving it. The live, centred number stays inside this row: fed back to
  * the caller as [value] mid-turn, it told the wheel the turn had already been
  * saved, so it never committed (found 2026-12-24, when the groups dialog
  * became a page that saves as you go).
@@ -58,8 +60,9 @@ fun ThresholdWheelRow(
     onCommit: (Int) -> Unit,
     modifier: Modifier = Modifier,
     caption: @Composable (Int) -> String? = { null },
+    resetKey: Any? = null,
 ) {
-    var live by remember(value) { mutableIntStateOf(value) }
+    var live by remember(value, resetKey) { mutableIntStateOf(value) }
     // Left mid-turn (Back while the wheel coasts): the wheel's own commit
     // runs in a coroutine that leaving cancels, so the number it was showing
     // is handed over here instead of being dropped.
@@ -80,7 +83,10 @@ fun ThresholdWheelRow(
             style = OrbitTheme.type.body.copy(color = OrbitTheme.colors.fg),
             modifier = Modifier.fillMaxWidth(),
         )
-        OrbitWheelPicker(
+        // A new [resetKey] (Back to the usual groups) starts the wheel afresh
+        // at [value]: one still coasting is dropped with its coroutines, so it
+        // cannot settle afterwards and save its own number over the reset.
+        key(resetKey) { OrbitWheelPicker(
             value = value,
             range = minOf(range.first, value)..maxOf(range.last, value),
             // Live: the sentence above follows the centre. Settled: the value
@@ -95,7 +101,7 @@ fun ThresholdWheelRow(
             valueDescription = { label(it) },
             caption = caption,
             modifier = Modifier.padding(top = OrbitTheme.spacing.x2),
-        )
+        ) }
         Text(
             text = helper,
             style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgMuted),

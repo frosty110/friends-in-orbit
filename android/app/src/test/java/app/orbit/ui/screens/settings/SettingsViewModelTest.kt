@@ -27,6 +27,7 @@ import app.orbit.domain.clock.TestClock
 import app.orbit.domain.contactFixture
 import app.orbit.testutil.MainDispatcherRule
 import app.orbit.testutil.awaitValue
+import app.orbit.testutil.newHeldWritesStore
 import app.orbit.testutil.newFailingStore
 import app.orbit.testutil.newPrefs
 import app.orbit.ui.theme.OrbitDarkMode
@@ -555,6 +556,42 @@ class SettingsViewModelTest {
 
         assertEquals(UiText.res(R.string.components_snackbar_save_failed), snackbar.await())
         assertEquals(PickerThresholds.DEFAULT, failingPrefs.pickerThresholds.first(), "nothing was stored")
+        // The page goes back to what is stored rather than showing the set
+        // that failed.
+        vm.uiState.awaitReady { it.pickerThresholds == PickerThresholds.DEFAULT }
+        Unit
+    }
+
+    // PICK-07: the page is shown the set it asked for straight away, before
+    // the store has it, and a save still due never shows over a newer one,
+    // even when the newer one equals what is already stored (a wheel turned
+    // there and back). The store here holds writes until it is opened.
+    @Test
+    fun `quick groups saves show the newest at once, and an older one never shows over it`() = runBlocking {
+        val held = tmp.newHeldWritesStore(storeScope)
+        val heldPrefs = AppPrefs(held)
+        val vm = buildVm(prefs = heldPrefs)
+        vm.uiState.awaitReady()
+        val shown = mutableListOf<PickerThresholds>()
+        val watch = launch(Dispatchers.Unconfined) {
+            vm.uiState.collect { (it as? SettingsUiState.Ready)?.let { r -> shown += r.pickerThresholds } }
+        }
+        val turned = PickerThresholds(25, 50, 30, 90)
+
+        held.writesOpen.value = false
+        vm.onCommitThresholds(turned)
+        vm.uiState.awaitReady { it.pickerThresholds == turned }
+        vm.onCommitThresholds(PickerThresholds.DEFAULT)
+        vm.uiState.awaitReady { it.pickerThresholds == PickerThresholds.DEFAULT }
+        val mark = shown.size
+
+        held.writesOpen.value = true
+        awaitValue(PickerThresholds.DEFAULT) { heldPrefs.pickerThresholds.first() }
+        delay(300)
+        watch.cancel()
+
+        assertTrue(shown.drop(mark).none { it == turned }, "the older save showed after the newer: $shown")
+        assertEquals(PickerThresholds.DEFAULT, vm.uiState.awaitReady().pickerThresholds)
     }
 
     @Test

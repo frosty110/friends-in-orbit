@@ -10,6 +10,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -321,5 +325,40 @@ class SettingsPagesTest {
 
         compose.onNodeWithText(compose.activity.getString(R.string.settings_thresholds_commonly, 33)).assertExists()
         assertTrue("nothing written back", commits.isEmpty())
+    }
+
+    // The reset must be the last word however late in the coast it lands.
+    // Pressed at every frame of a coast in turn. (The page's generation check,
+    // for a wheel that settles in the very frame before the recomposition that
+    // drops it, is a defence this test cannot provoke: under Robolectric the
+    // drop always comes first. It stays because the order is not promised.)
+    @Test
+    fun back_to_the_usual_groups_stops_a_wheel_still_turning() {
+        var round by mutableStateOf(0)
+        val commits = mutableListOf<PickerThresholds>()
+        compose.setContent {
+            OrbitTheme {
+                androidx.compose.runtime.key(round) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        GroupsPage(saved = PickerThresholds(30, 40, 60, 120), onCommit = { commits += it })
+                    }
+                }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        for (frames in 1..40) {
+            commits.clear()
+            compose.onNode(hasContentDescription(string(R.string.settings_thresholds_recently_added_name)))
+                .performTouchInput { swipeLeft() }
+            compose.mainClock.advanceTimeBy(16L * frames)
+            compose.onNodeWithText(string(R.string.settings_thresholds_restore)).performScrollTo().performClick()
+            compose.mainClock.advanceTimeBy(3_000)
+            assertEquals("pressed $frames frames into the coast", PickerThresholds.DEFAULT, commits.lastOrNull())
+            compose.runOnUiThread {
+                round++
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            }
+            compose.mainClock.advanceTimeBy(100)
+        }
     }
 }

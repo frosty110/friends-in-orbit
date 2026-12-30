@@ -55,6 +55,7 @@ import app.orbit.ui.components.OrbitButtonVariant
 import app.orbit.ui.components.OrbitDropdownMenu
 import app.orbit.ui.components.OrbitFilterChip
 import app.orbit.ui.components.OrbitIconButton
+import app.orbit.ui.components.OrbitIconButtonInset
 import app.orbit.ui.components.OrbitInlineNotice
 import app.orbit.ui.components.OrbitListSkeleton
 import app.orbit.ui.components.OrbitMenuAction
@@ -486,9 +487,13 @@ private fun CallLogRowComposable(
                     },
                     onLongClickLabel = stringResource(R.string.calllog_show_quick_actions),
                 )
+                // The trailing menu button brings its own clear space, so the
+                // end gives that back and the dots line up with the margin.
                 .padding(
-                    horizontal = OrbitTheme.spacing.x4,
-                    vertical = OrbitTheme.spacing.x2,
+                    start = OrbitTheme.spacing.x4,
+                    end = OrbitTheme.spacing.x4 - OrbitIconButtonInset,
+                    top = OrbitTheme.spacing.x2,
+                    bottom = OrbitTheme.spacing.x2,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
