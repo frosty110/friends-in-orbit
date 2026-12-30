@@ -223,7 +223,7 @@ private struct DayTrack: View {
                 Capsule().fill(OrbitTheme.Colors.line)
                 ForEach(Array(zip(day.calls, segments)), id: \.0.id) { call, segment in
                     Capsule()
-                        .fill(call.direction == .OUTGOING ? OrbitTheme.Colors.outgoing : OrbitTheme.Colors.incoming)
+                        .fill(call.direction == .outgoing ? OrbitTheme.Colors.outgoing : OrbitTheme.Colors.incoming)
                         .frame(width: CGFloat(segment.width))
                         .offset(x: CGFloat(segment.start))
                 }

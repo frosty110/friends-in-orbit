@@ -83,7 +83,7 @@ public enum Rhythm {
         format.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
         let name = format.string(from: day.start)
         guard !day.calls.isEmpty else { return "\(name), No calls" }
-        let you = day.calls.filter { $0.direction == .OUTGOING }.count
+        let you = day.calls.filter { $0.direction == .outgoing }.count
         let them = day.calls.count - you
         var sides: [String] = []
         if you > 0 { sides.append("You called \(you)") }

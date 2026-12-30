@@ -11,9 +11,9 @@ final class RhythmTests: XCTestCase {
     }()
 
     private var nextId: Int64 = 0
-    private func call(_ at: Date, _ seconds: Int, _ direction: CallDirection = .OUTGOING) -> CallEvent {
+    private func call(_ at: Date, _ seconds: Int, _ direction: CallDirection = .outgoing) -> CallEvent {
         nextId += 1
-        return CallEvent(id: nextId, contactId: 1, occurredAt: at, direction: direction, durationSec: seconds, source: .CALL_LOG)
+        return CallEvent(id: nextId, contactId: 1, occurredAt: at, direction: direction, durationSec: seconds, source: .callLog)
     }
 
     func testSevenDaysEndingToday() {
@@ -25,7 +25,7 @@ final class RhythmTests: XCTestCase {
 
     func testCallsLandOnTheirDayInOrderAndShortOnesAreLeftOut() {
         let later = call(T0.addingTimeInterval(hours(2)), 600)
-        let earlier = call(T0.addingTimeInterval(-hours(2)), 300, .INCOMING)
+        let earlier = call(T0.addingTimeInterval(-hours(2)), 300, .incoming)
         let short = call(T0, 179)
         let tooOld = call(T0.addingTimeInterval(-hours(24 * 7)), 600)
         let yesterday = call(T0.addingTimeInterval(-hours(24)), 200)
@@ -59,7 +59,7 @@ final class RhythmTests: XCTestCase {
     }
 
     func testSpokenDay() {
-        let day = RhythmDay(start: T0, calls: [call(T0, 300), call(T0, 300, .INCOMING), call(T0, 300)])
+        let day = RhythmDay(start: T0, calls: [call(T0, 300), call(T0, 300, .incoming), call(T0, 300)])
         let gb = Locale(identifier: "en_GB")
         XCTAssertEqual(Rhythm.spokenDay(day, calendar: calendar, locale: gb), "Thursday 1 January, 3 calls. You called 2 · They called 1.")
         XCTAssertEqual(Rhythm.spokenDay(RhythmDay(start: T0, calls: []), calendar: calendar, locale: gb), "Thursday 1 January, No calls")
