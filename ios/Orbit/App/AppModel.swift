@@ -1,0 +1,207 @@
+import Observation
+import OrbitCore
+import SwiftUI
+import UIKit
+
+/// The app's one state holder, read by every screen. Screens send intents
+/// here and read back published values; none of them writes the repository
+/// directly (rules.md Code 7: one owner per value).
+@MainActor
+@Observable
+final class AppModel {
+    /// Bumped after every change so views that read through the repository
+    /// re-render.
+    private(set) var revision = 0
+    /// A short message for the bottom of the screen: a result or a failure.
+    var notice: String?
+    /// The question "Did you reach Kai?" while it is open.
+    var confirmingCall: PendingCall?
+    var suggestedAnswer: CallAnswer?
+    var contactsAccess: ContactsReader.Access
+    /// Set when the saved data could not be read at all. The app says so
+    /// instead of starting empty and overwriting it (rules.md Code 3).
+    private(set) var loadFailure: String?
+
+    private var repository: OrbitRepository?
+    private let contacts = ContactsReader()
+    private let callObserver = CallObserver()
+    private let policy: CallLoggingPolicy = ConfirmOnReturnPolicy()
+
+    init(persistence: OrbitPersistence? = nil) {
+        contactsAccess = contacts.access
+        do {
+            repository = try OrbitRepository(persistence: persistence ?? FilePersistence.standard())
+        } catch {
+            loadFailure = "Orbit couldn't open your saved lists. Nothing was changed."
+        }
+    }
+
+    // MARK: Reading
+
+    var lists: [OrbitList] { _ = revision; return repository?.lists ?? [] }
+    var hasContacts: Bool { _ = revision; return !(repository?.data.contacts.isEmpty ?? true) }
+    var addableContacts: [Contact] { _ = revision; return repository?.addableContacts ?? [] }
+
+    func sequence(listId: Int64) -> [SequencedContact] {
+        _ = revision
+        return repository?.sequence(listId: listId) ?? []
+    }
+
+    /// The list's week row (HOME-15): the seven days ending today, with the
+    /// calls of the people on the list.
+    func week(listId: Int64) -> [RhythmDay] {
+        _ = revision
+        guard let repository else { return [] }
+        let members = Set(repository.memberships(listId: listId).map(\.contactId))
+        let calls = repository.data.callEvents.filter { members.contains($0.contactId) }
+        return Rhythm.week(calls: calls, today: Date())
+    }
+
+    func memberCount(listId: Int64) -> Int { _ = revision; return repository?.memberCount(listId: listId) ?? 0 }
+    func contact(_ id: Int64) -> Contact? { _ = revision; return repository?.contact(id) }
+    func list(_ id: Int64) -> OrbitList? { _ = revision; return repository?.list(id) }
+    func isMember(contactId: Int64, listId: Int64) -> Bool {
+        _ = revision
+        return repository?.memberships(listId: listId).contains { $0.contactId == contactId } ?? false
+    }
+
+    // MARK: Contacts
+
+    func readContacts() async {
+        do {
+            if contactsAccess == .notDetermined {
+                _ = try await contacts.requestAccess()
+                contactsAccess = contacts.access
+            }
+            guard contactsAccess == .granted else { return }
+            let people = try contacts.readAll()
+            try perform { try $0.importContacts(people) }
+        } catch {
+            notice = "Couldn't read your contacts. Try again."
+        }
+    }
+
+    // MARK: Lists
+
+    @discardableResult
+    func createList(name: String, template: RuleKind, contactIds: [Int64]) -> OrbitList? {
+        do {
+            var created: OrbitList?
+            try perform { repo in
+                let list = try repo.createList(name: name, template: template)
+                try repo.add(contactIds: contactIds, toList: list.id)
+                created = list
+            }
+            return created
+        } catch OrbitError.emptyListName {
+            notice = "Give the list a name."
+        } catch {
+            notice = "Couldn't save that list. Try again."
+        }
+        return nil
+    }
+
+    func add(contactIds: [Int64], to listId: Int64) {
+        attempt("Couldn't add them. Try again.") { try $0.add(contactIds: contactIds, toList: listId) }
+    }
+
+    // MARK: The card (CARD-02)
+
+    func later(_ person: SequencedContact) {
+        let name = person.contact.displayName
+        if attempt("Couldn't move \(name) to later. Try again.", { try $0.later(contactId: person.contact.id, listId: person.membership.listId) }) {
+            notice = "\(name) moved to later."
+        }
+    }
+
+    func sooner(_ person: SequencedContact) {
+        let name = person.contact.displayName
+        if attempt("Couldn't move \(name) sooner. Try again.", { try $0.sooner(contactId: person.contact.id, listId: person.membership.listId) }) {
+            notice = "\(name) moved sooner."
+        }
+    }
+
+    // MARK: Calls (CALL-08 to CALL-12)
+
+    /// Remembers who is being called, then hands the number to the Phone app.
+    func call(_ contact: Contact) {
+        let digits = contact.phoneNumber.filter { $0.isNumber || $0 == "+" }
+        guard let url = URL(string: "tel://\(digits)") else {
+            notice = "That number can't be called from here."
+            return
+        }
+        callObserver.reset()
+        guard attempt("Couldn't start the call. Try again.", { try $0.startCall(contactId: contact.id) }) else { return }
+        UIApplication.shared.open(url) { [weak self] opened in
+            guard !opened else { return }
+            Task { @MainActor in
+                self?.notice = "This phone can't make calls."
+                self?.attempt("") { try $0.discardPendingCall() }
+            }
+        }
+    }
+
+    /// Orbit came back to the front: ask about a pending call, if the policy says to.
+    func didBecomeActive() {
+        contactsAccess = contacts.access
+        guard let repository, let action = repository.returnAction(observation: callObserver.observation, policy: policy) else { return }
+        switch action {
+        case .ask(let pending, let suggested):
+            confirmingCall = pending
+            suggestedAnswer = suggested
+        case .log(let draft):
+            attempt("Couldn't log that call. Try again.") { try $0.log(draft, clearingPending: true) }
+        case .discard:
+            attempt("") { try $0.discardPendingCall() }
+        case .wait:
+            break
+        }
+    }
+
+    /// The answer to "Did you reach them?".
+    func answer(_ answer: CallAnswer) {
+        guard let pending = confirmingCall else { return }
+        confirmingCall = nil
+        let name = repository?.contact(pending.contactId)?.displayName ?? "them"
+        do {
+            var event: CallEvent?
+            try perform { event = try $0.resolvePendingCall(answer: answer, observation: callObserver.observation, policy: policy) }
+            notice = event?.source == .attempt ? "Attempt logged." : "Called \(name)."
+        } catch {
+            notice = "Couldn't log that call. Try again."
+        }
+    }
+
+    /// "Not now": keep the call pending; the next return asks again, until
+    /// the policy drops it.
+    func postponeAnswer() {
+        confirmingCall = nil
+    }
+
+    /// A call made outside Orbit (CALL-12).
+    func logManualCall(_ contact: Contact) {
+        if attempt("Couldn't log that. Try again.", { try $0.logManualCall(contactId: contact.id) }) {
+            notice = "Logged."
+        }
+    }
+
+    // MARK: Plumbing
+
+    private func perform(_ change: (OrbitRepository) throws -> Void) throws {
+        guard let repository else { throw OrbitError.listMissing }
+        try change(repository)
+        revision += 1
+    }
+
+    /// Runs a change; on failure shows `failure` (when it isn't empty) and returns false.
+    @discardableResult
+    private func attempt(_ failure: String, _ change: (OrbitRepository) throws -> Void) -> Bool {
+        do {
+            try perform(change)
+            return true
+        } catch {
+            if !failure.isEmpty { notice = failure }
+            return false
+        }
+    }
+}

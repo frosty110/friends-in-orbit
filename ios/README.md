@@ -1,6 +1,6 @@
 # Orbit for iPhone
 
-**Status:** in progress, step 2 of the plan below.
+**Status:** in progress, step 4 of the plan below.
 **Last reviewed:** 2026-12-30
 
 Native SwiftUI, iOS 17 and later, iPhone only. It reads the same product
@@ -81,13 +81,17 @@ checker in the same commit.
    Android's three engines, params JSON, overrides, "How often") and the
    call-logging policy, with their tests; the app target with the theme and a
    first Home that says plainly the app is still being built; CI for both.
-2. **Done in this step:** storage and contacts. The models, `OrbitRepository`
+2. **Done (PR 30):** storage and contacts. The models, `OrbitRepository`
    and its saved file, the address-book read and merge, the card's ordering
    (a port of `SurfaceOrder`) and its moves (Later, Sooner, a logged call
    rescheduling every list), with tests.
-3. Card View and the Call button: one person at a time, Later and Sooner,
-   and the confirm-on-return prompt from CALL-10.
-4. Home for real: one card per list with its next person and the week row.
+3. **Done in this step:** Card View and the Call button: one person at a
+   time, Later and Sooner, Log a connection, and the confirm-on-return prompt
+   from CALL-10 ("Did you reach X?"), with CallKit telling the app whether the
+   call connected. Not yet: the swipe, undo, the curtain.
+4. **Done in this step:** Home for real: first run (contacts, then a first
+   list), one card per list with its next person, and the week row (HOME-15).
+   Not yet: the Week screen, so the rows don't open anything.
 5. Browse, Contact detail, Call history, Lists and Settings.
 6. Notifications and widgets.
 

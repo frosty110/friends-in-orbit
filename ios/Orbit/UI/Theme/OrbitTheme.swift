@@ -54,7 +54,8 @@ enum OrbitTheme {
     /// Type sizes from the CSS, each scaled with Dynamic Type relative to the
     /// text style it sits nearest (rules.md Design 2: body never below 16).
     enum Typography {
-        static let hero = Font.system(size: 32, weight: .semibold, design: .default)
+        static let hero = scaled(32, .semibold, relativeTo: .largeTitle)
+        static let contactName = scaled(28, .semibold, relativeTo: .largeTitle) // --fs-contact-name, the card face
         static let title = scaled(24, .semibold, relativeTo: .title2)
         static let listTile = scaled(17, .medium, relativeTo: .headline)
         static let body = scaled(16, .regular, relativeTo: .body)

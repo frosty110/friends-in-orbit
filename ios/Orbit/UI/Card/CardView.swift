@@ -1,0 +1,102 @@
+import OrbitCore
+import SwiftUI
+
+/// Card View: one person at a time from one list (card-view README). Call is
+/// the screen's one accent (rules.md Design 6); Later and Sooner move the
+/// person and say that they moved, never when (CARD-02).
+struct CardView: View {
+    @Environment(AppModel.self) private var model
+    let listId: Int64
+    @State private var addingPeople = false
+
+    var body: some View {
+        let sequence = model.sequence(listId: listId)
+        let now = Date()
+        Group {
+            if model.memberCount(listId: listId) == 0 {
+                emptyList
+            } else if let head = sequence.first {
+                if head.isDue(at: now) {
+                    PersonCard(person: head)
+                } else {
+                    quiet(upNext: head, now: now)
+                }
+            } else {
+                quiet(upNext: nil, now: now)
+            }
+        }
+        .background(OrbitTheme.Colors.background.ignoresSafeArea())
+        .navigationTitle(model.list(listId)?.name ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add people") { addingPeople = true }
+            }
+        }
+        .sheet(isPresented: $addingPeople) {
+            ContactPickerView(title: "Add people", excludingListId: listId) { ids in
+                model.add(contactIds: ids, to: listId)
+            }
+        }
+    }
+
+    private var emptyList: some View {
+        MessageView(
+            heading: "No one is in this list yet.",
+            message: "Add a few people to start surfacing names.",
+            actionTitle: "Add people",
+            action: { addingPeople = true }
+        )
+    }
+
+    private func quiet(upNext: SequencedContact?, now: Date) -> some View {
+        let message = upNext.map { "\($0.contact.displayName) comes up \(DueWording.when($0.nextDueAt, now: now))." }
+            ?? "No one needs a call right now."
+        return MessageView(heading: "All quiet for now.", message: message)
+    }
+}
+
+/// The face of the card: who, when you last spoke, and the three actions.
+private struct PersonCard: View {
+    @Environment(AppModel.self) private var model
+    let person: SequencedContact
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s5) {
+            Spacer(minLength: OrbitTheme.Spacing.s4)
+            VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                Text(person.contact.displayName)
+                    .font(OrbitTheme.Typography.contactName)
+                    .foregroundStyle(OrbitTheme.Colors.foreground)
+                    .accessibilityAddTraits(.isHeader)
+                Text(lastLine)
+                    .font(OrbitTheme.Typography.body)
+                    .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
+            }
+            .padding(OrbitTheme.Spacing.s6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(OrbitTheme.Colors.surface, in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.extraLarge))
+
+            Spacer()
+
+            Button("Call \(person.contact.displayName)") { model.call(person.contact) }
+                .buttonStyle(AccentButtonStyle())
+            HStack(spacing: OrbitTheme.Spacing.s3) {
+                Button("Later") { model.later(person) }
+                    .buttonStyle(QuietButtonStyle())
+                Button("Sooner") { model.sooner(person) }
+                    .buttonStyle(QuietButtonStyle())
+            }
+            Button("Log a connection") { model.logManualCall(person.contact) }
+                .font(OrbitTheme.Typography.body)
+                .foregroundStyle(OrbitTheme.Colors.foregroundSoft)
+                .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum)
+        }
+        .padding(OrbitTheme.Spacing.s5)
+    }
+
+    private var lastLine: String {
+        guard let last = person.lastCalledAt else { return "No calls yet." }
+        return DueWording.spoke(last, now: Date())
+    }
+}
