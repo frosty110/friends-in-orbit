@@ -11,8 +11,9 @@
 //
 // Each breakpoint is the smallest size its arrangement fits in with 12dp of
 // padding (4dp above and below a strip), a 48dp Call button (rules.md
-// Design 3) and an 18sp name: the button is the last thing in most layouts,
-// and a layout that overflows clips it first. Widths start at 110dp, the
+// Design 3) and an 18sp name, and a second 48dp for Later wherever showsLater
+// says so (WIDGET-17): the buttons are the last thing in most layouts, and a
+// layout that overflows clips them first. Widths start at 110dp, the
 // narrowest two-cell widget Android guarantees (70n - 30dp for n cells).
 //
 // Pure (no Glance runtime), so OrbitWidgetLayoutTest pins every breakpoint on
@@ -31,11 +32,14 @@ enum class WidgetLayout {
     /** A small square: avatar and a round Call side by side, the name below. */
     COMPACT,
 
-    /** A roomy square: avatar, name, then a labelled Call button, centred. */
+    /** A roomy square: avatar, name, then Later and a labelled Call button, centred. */
     HERO,
 
-    /** Wide and short, one person: avatar, name, round Call in a row. */
+    /** Wide and short, one person: avatar, name, Later and a round Call in a row. */
     WIDE,
+
+    /** The lead's half of a tall enough [SPLIT]: avatar, name, then Later and Call. */
+    PANE,
 
     /** Call suggestions, wide: the lead person on the left, the others listed on the right. */
     SPLIT,
@@ -54,6 +58,9 @@ object WidgetBreakpoints {
 
     /** One row with room for the name between the face and Call. */
     val StripWide = DpSize(180.dp, 56.dp)
+
+    /** One row with room for the name and both buttons: 36 + 48 + 48 and gaps leave 70dp of 226. */
+    val StripLong = DpSize(250.dp, 56.dp)
 
     /** The smallest two-row square: a 48dp row over a one-line name, 76 inside 12dp padding. */
     val Compact = DpSize(110.dp, 100.dp)
@@ -74,11 +81,11 @@ object WidgetBreakpoints {
     val Stack = DpSize(250.dp, 200.dp)
 
     /** "Next call" shows one person, so it stops at [Wide]. */
-    val nextCall: Set<DpSize> = setOf(Strip, StripWide, Compact, Hero, HeroLarge, Wide)
+    val nextCall: Set<DpSize> = setOf(Strip, StripWide, StripLong, Compact, Hero, HeroLarge, Wide)
 
     /** "Call suggestions" shows up to three. */
     val suggestions: Set<DpSize> =
-        setOf(Strip, StripWide, Compact, Hero, HeroLarge, Wide, SplitTall, Stack)
+        setOf(Strip, StripWide, StripLong, Compact, Hero, HeroLarge, Wide, SplitTall, Stack)
 }
 
 /** The arrangement for the one-person "Next call" widget at [size]. */
@@ -117,6 +124,37 @@ fun alternativeSlots(size: DpSize): Int = when {
 
 /** A strip writes the name only where it fits beside the face and the Call button. */
 fun stripShowsName(size: DpSize): Boolean = size.width >= WidgetBreakpoints.StripWide.width
+
+/**
+ * The lead's half of a [WidgetLayout.SPLIT] at [size]. The half is 102dp wide
+ * at its narrowest: Later and Call fit beside each other but not beside the
+ * face too, so they take a row of their own once there is height for one.
+ */
+fun splitLeadLayout(size: DpSize): WidgetLayout =
+    if (size.height >= WidgetBreakpoints.SplitTall.height) WidgetLayout.PANE else WidgetLayout.COMPACT
+
+/**
+ * WIDGET-17: whether the lead person, arranged as [layout] at [size], has a
+ * Later button. Everywhere two 48dp targets fit beside or under the face; the
+ * smallest widgets keep Call, and a tap on the person opens their deck, where
+ * Later is.
+ */
+fun showsLater(size: DpSize, layout: WidgetLayout): Boolean = when (layout) {
+    WidgetLayout.STRIP -> size.width >= WidgetBreakpoints.StripLong.width
+    WidgetLayout.COMPACT -> false
+    else -> true
+}
+
+/**
+ * Whether the square widget's Call pill has room for its word beside Later.
+ * The narrow square leaves it 62dp, and the icon and "Call" take about 56 at
+ * the default text size; with larger text the pill shows the icon alone
+ * rather than a clipped word. TalkBack reads the same either way.
+ */
+fun heroCallShowsWord(size: DpSize, fontScale: Float): Boolean =
+    fontScale <= HERO_WORD_MAX_FONT_SCALE || size.width >= WidgetBreakpoints.HeroLarge.width
+
+private const val HERO_WORD_MAX_FONT_SCALE = 1.1f
 
 /** The lead avatar on a square widget: larger once the square has room for it. */
 fun heroAvatarDp(size: DpSize): Int =

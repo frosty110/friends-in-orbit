@@ -186,7 +186,9 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest -Pscreenshots -Porbit.a11y.strict -Porbit.screenshots.curtain --no-daemon
 
       # The two reports are the evidence either way: "None" on a green run,
-      # the offending previews on a red one.
+      # the offending previews on a red one. With them, the renders of the
+      # widgets, their picker previews and the nudge (PlatformSurfacesGalleryTest):
+      # a session with no Android SDK has no other way to see them.
       - name: Upload audit reports
         uses: actions/upload-artifact@v6
         if: always()
@@ -195,6 +197,7 @@ jobs:
           path: |
             android/app/build/screenshots/a11y-report.md
             android/app/build/screenshots/curtain-report.md
+            android/app/build/screenshots/platform
           if-no-files-found: warn
 
   # Instrumented (androidTest) tests on an emulator, reporting their on-device

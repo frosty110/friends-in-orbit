@@ -100,6 +100,8 @@ class CardViewViewModelInteractionTest {
         val logWrites: ReschedulingCallEvents,
         /** The schedule writes Later and Sooner go through; a row can vanish. */
         val moveWrites: VanishingRows,
+        /** The widget refreshes the ViewModel itself asks for (the use cases here have none). */
+        val widgetRefreshes: MutableList<Unit>,
     )
 
     /**
@@ -181,6 +183,7 @@ class CardViewViewModelInteractionTest {
             scope = CoroutineScope(UnconfinedTestDispatcher()),
         )
         val undoStack = UndoStack()
+        val widgetRefreshes = mutableListOf<Unit>()
         val resync = RecordingResync()
         val logWrites = ReschedulingCallEvents(callEventRepo, listRepo)
         val logConnection = LogConnectionUseCase(
@@ -209,10 +212,11 @@ class CardViewViewModelInteractionTest {
                 clock = clock,
                 zoneId = ZoneId.of("UTC"),
                 savedStateHandle = handle,
+                widgetRefreshTrigger = { widgetRefreshes += Unit },
             )
         }
         val vm = build(savedState)
-        return Setup(vm, contactRepo, listRepo, callEventRepo, undoStack, resync, noteRepo, savedState, build, logWrites, moveWrites)
+        return Setup(vm, contactRepo, listRepo, callEventRepo, undoStack, resync, noteRepo, savedState, build, logWrites, moveWrites, widgetRefreshes)
     }
 
     /**
@@ -418,6 +422,7 @@ class CardViewViewModelInteractionTest {
             setup.vm.onSwipeLeft(contactId = 1L) // stages undo (token 1), bumps to +24h
             awaitItem() // re-emission after skip
             assertTrue(setup.undoStack.peek() != null, "undo staged after skip")
+            assertEquals(0, setup.widgetRefreshes.size, "the Later's refresh is the use case's own")
 
             setup.vm.onUndo(token = 1L)
             // The card re-surfaces the contact at its restored (null/cold-start)
@@ -430,6 +435,8 @@ class CardViewViewModelInteractionTest {
         assertNull(restored.nextDueAt, "undo restores the original null nextDueAt")
         assertEquals(0, restored.skipCount, "undo restores the original skipCount")
         assertNull(setup.undoStack.peek(), "take() drains the depth-1 stack")
+        // WIDGET-06: until 2026-12-25 an Undo left the widget on the undone order.
+        assertEquals(1, setup.widgetRefreshes.size, "undo refreshes the widgets")
     }
 
     @Test

@@ -13,6 +13,7 @@ import app.orbit.data.repository.ContactRepository
 import app.orbit.data.repository.ListRepository
 import app.orbit.data.repository.RuleTemplateRepository
 import app.orbit.di.ApplicationScope
+import app.orbit.domain.WidgetRefreshTrigger
 import app.orbit.domain.clock.Clock
 import app.orbit.domain.undo.UndoStack
 import app.orbit.ui.util.UiText
@@ -84,6 +85,10 @@ class ListPickerViewModel @Inject constructor(
     private val ruleTemplateRepo: RuleTemplateRepository,
     @ApplicationScope private val appScope: CoroutineScope,
     savedStateHandle: SavedStateHandle,
+    // WIDGET-06: this commit writes memberships through the DAO, past the use
+    // cases that refresh the widgets. Trailing with a no-op default, as in
+    // ListsManagerViewModel; Hilt binds the real one (WidgetModule).
+    private val widgetRefreshTrigger: WidgetRefreshTrigger = WidgetRefreshTrigger { },
 ) : ViewModel() {
 
     // ─── Nav arg ────────────────────────────────────────────────────────────
@@ -325,11 +330,13 @@ class ListPickerViewModel @Inject constructor(
                             )
                         },
                     )
+                    widgetRefreshTrigger.scheduleRefresh()
                     val message = UiText.plural(R.plurals.picker_snackbar_added_to_lists, toInsert.size, toInsert.size)
                     val inverse: suspend () -> Unit = {
                         toInsert.forEach { listId ->
                             listMembershipDao.removeAll(listId, listOf(cId))
                         }
+                        widgetRefreshTrigger.scheduleRefresh()
                     }
                     undoStack.put(UndoStack.PendingUndo(inverse = inverse))
                     commitBus.publish(SnackbarEvent.undoable(message))
