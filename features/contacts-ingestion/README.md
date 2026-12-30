@@ -5,6 +5,8 @@
 **Ground truth:**
 - Code: `android/app/src/main/java/app/orbit/data/android/ContactsReader.kt`, `android/app/src/main/java/app/orbit/domain/usecase/IngestPhoneContactsUseCase.kt` (delta-sync), `android/app/src/main/java/app/orbit/calllog/ContactsIngestWorker.kt` (background trigger), `android/app/src/main/java/app/orbit/data/entity/ContactPhoneEntity.kt` (`contact_phones`)
 - Tests: `android/app/src/test/java/app/orbit/domain/usecase/IngestPhoneContactsUseCaseTest.kt`, `android/app/src/test/java/app/orbit/calllog/ContactsIngestWorkerTest.kt`
+- iOS code: `ios/Orbit/Data/ContactsReader.swift` (the Contacts framework read), `ios/OrbitCore/Sources/OrbitCore/Data/ContactIngest.swift` (insert, refresh, orphan; matched by normalized number, then by the address book's identifier) and `PhoneNormalizer.swift` (no libphonenumber on iOS: digits, plus the +1 for North America; numbers elsewhere written with and without their country code do not match yet)
+- iOS tests: `ios/OrbitCore/Tests/OrbitCoreTests/ContactIngestTests.swift`
 
 ---
 
