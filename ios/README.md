@@ -1,6 +1,6 @@
 # Orbit for iPhone
 
-**Status:** in progress, step 1 of the plan below.
+**Status:** in progress, step 2 of the plan below.
 **Last reviewed:** 2026-12-30
 
 Native SwiftUI, iOS 17 and later, iPhone only. It reads the same product
@@ -46,15 +46,26 @@ ios/
   Orbit/                 the app target
     App/                 entry point, wiring
     UI/                  SwiftUI screens and the theme      (PII-free: no logging)
-  OrbitCore/             Swift package: the domain layer, tested with `swift test`
+    Data/                the Contacts framework read        (PII-free: no logging)
+  OrbitCore/             Swift package: domain and storage, tested with `swift test`
     Sources/OrbitCore/
-      Domain/            rule engine, call logging policy   (PII-free: no logging)
+      Domain/            rule engine, call logging policy,  (PII-free: no logging)
+                         the models, the card's ordering and moves
+      Data/              OrbitRepository, saved data,       (PII-free: no logging)
+                         contact import, phone numbers
     Tests/OrbitCoreTests/
 ```
 
-Still to come, with the steps that need them: `Data/` (storage, Contacts,
-CallKit) and `Nav/`, both PII-free, and `Notify/` for notifications, which may
-log structured, non-PII events.
+Still to come, with the steps that need them: `Nav/` (PII-free) and `Notify/`
+for notifications, which may log structured, non-PII events.
+
+**Storage.** One `OrbitData` value holds everything (a few hundred people and
+their calls), saved whole and atomically as JSON by `FilePersistence`: iOS
+Data Protection keeps the file encrypted while the phone is locked, and its
+folder is excluded from backups (privacy-and-lock). `OrbitRepository` is the
+one place that changes data: each change is made to a copy, saved, and only
+then becomes current, so a failed save throws to the screen and changes
+nothing (rules.md Code 3).
 
 The layer names mirror `android/app/src/main/java/app/orbit/` on purpose.
 `scripts/check-conventions.py` treats any folder under `ios/` named `UI`,
@@ -66,12 +77,14 @@ checker in the same commit.
 
 ## The steps
 
-1. **Done in this step:** the OrbitCore package with the rule engine (a port of
+1. **Done (PR 29):** the OrbitCore package with the rule engine (a port of
    Android's three engines, params JSON, overrides, "How often") and the
    call-logging policy, with their tests; the app target with the theme and a
    first Home that says plainly the app is still being built; CI for both.
-2. Storage and contacts: lists, people and call events stored on the phone
-   (encrypted, as ADR 0002 requires on Android), and reading Contacts.
+2. **Done in this step:** storage and contacts. The models, `OrbitRepository`
+   and its saved file, the address-book read and merge, the card's ordering
+   (a port of `SurfaceOrder`) and its moves (Later, Sooner, a logged call
+   rescheduling every list), with tests.
 3. Card View and the Call button: one person at a time, Later and Sooner,
    and the confirm-on-return prompt from CALL-10.
 4. Home for real: one card per list with its next person and the week row.

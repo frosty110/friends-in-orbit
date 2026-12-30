@@ -1,0 +1,160 @@
+import XCTest
+@testable import OrbitCore
+
+final class RepositoryTests: XCTestCase {
+    var clock: TestClock!
+    var store: InMemoryPersistence!
+    var repo: OrbitRepository!
+
+    override func setUpWithError() throws {
+        clock = TestClock(T0)
+        store = InMemoryPersistence()
+        repo = try OrbitRepository(persistence: store, clock: clock, normalizer: PhoneNormalizer(region: "US"))
+    }
+
+    private func seed(_ names: [String]) throws -> [Int64] {
+        try repo.importContacts(names.enumerated().map { i, n in
+            ImportedContact(identifier: "id-\(i)", displayName: n, phoneNumbers: ["555-010-\(String(format: "%04d", i))"])
+        })
+        return repo.data.contacts.map(\.id)
+    }
+
+    func testCreatingAListNeedsAName() {
+        XCTAssertThrowsError(try repo.createList(name: "   ")) { XCTAssertEqual($0 as? OrbitError, .emptyListName) }
+        XCTAssertTrue(repo.lists.isEmpty)
+    }
+
+    func testColdStartPeopleComeUpInIdOrderAndAreDueNow() throws {
+        let ids = try seed(["Ana", "Ben", "Cy"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids.reversed(), toList: list.id)
+        let seq = repo.sequence(listId: list.id)
+        XCTAssertEqual(seq.map(\.contact.displayName), ["Ana", "Ben", "Cy"])
+        XCTAssertTrue(seq.allSatisfy { $0.isDue(at: T0) })
+    }
+
+    func testAddingSomeoneTwiceKeepsOneMembership() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids, toList: list.id)
+        try repo.add(contactIds: ids, toList: list.id)
+        XCTAssertEqual(repo.memberCount(listId: list.id), 1)
+    }
+
+    func testLaterMovesAPersonBehindTheOthersByADayOnASmallList() throws {
+        let ids = try seed(["Ana", "Ben"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids, toList: list.id)
+        try repo.later(contactId: ids[0], listId: list.id)
+        let seq = repo.sequence(listId: list.id)
+        XCTAssertEqual(seq.map(\.contact.displayName), ["Ben", "Ana"])
+        XCTAssertEqual(seq[1].nextDueAt, T0.addingTimeInterval(24 * 3600))
+        XCTAssertEqual(seq[1].membership.skipCount, 1)
+    }
+
+    func testSoonerNeverMovesBeforeNow() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids, toList: list.id)
+        try repo.sooner(contactId: ids[0], listId: list.id)
+        XCTAssertEqual(repo.sequence(listId: list.id)[0].nextDueAt, T0)
+    }
+
+    func testABigListMovesThreeDays() {
+        XCTAssertEqual(Schedule.moveAmount(memberCount: 10), 24 * 3600)
+        XCTAssertEqual(Schedule.moveAmount(memberCount: 11), 3 * 24 * 3600)
+    }
+
+    func testAConfirmedCallReschedulesEveryListAndClearsThePendingCall() throws {
+        let ids = try seed(["Ana"])
+        let family = try repo.createList(name: "Family")
+        let weekly = try repo.createList(name: "Energize", template: .energize)
+        try repo.add(contactIds: ids, toList: family.id)
+        try repo.add(contactIds: ids, toList: weekly.id)
+        try repo.later(contactId: ids[0], listId: family.id)
+
+        try repo.startCall(contactId: ids[0])
+        clock.advance(hours: 0.1)
+        let policy = ConfirmOnReturnPolicy()
+        let observation = CallObservation.ended(connected: true, connectedSeconds: 300)
+        XCTAssertEqual(repo.returnAction(observation: observation, policy: policy), .ask(PendingCall(contactId: ids[0], startedAt: T0), suggested: .reached))
+
+        let event = try repo.resolvePendingCall(answer: .reached, observation: observation, policy: policy)
+        XCTAssertEqual(event.source, .callLog)
+        XCTAssertNil(repo.data.pendingCall)
+
+        let fam = repo.memberships(listId: family.id)[0]
+        XCTAssertEqual(fam.nextDueAt, T0.addingTimeInterval(48 * 3600), "Keep in touch base cadence from the call")
+        XCTAssertEqual(fam.skipCount, 0, "a call resets skips")
+        XCTAssertEqual(repo.memberships(listId: weekly.id)[0].nextDueAt, T0.addingTimeInterval(24 * 3600))
+        XCTAssertEqual(store.stored, repo.data, "saved")
+    }
+
+    func testDidNotConnectIsAnAttemptThreeDaysOut() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids, toList: list.id)
+        try repo.startCall(contactId: ids[0])
+        try repo.resolvePendingCall(answer: .didNotConnect, observation: nil, policy: ConfirmOnReturnPolicy())
+        XCTAssertEqual(repo.memberships(listId: list.id)[0].nextDueAt, T0.addingTimeInterval(AttemptCooldown.duration))
+    }
+
+    func testManualCallsAreLogged() throws {
+        let ids = try seed(["Ana"])
+        let event = try repo.logManualCall(contactId: ids[0])
+        XCTAssertEqual(event.source, .manual)
+        XCTAssertEqual(repo.calls(contactId: ids[0]).count, 1)
+    }
+
+    func testAFailedSaveThrowsAndChangesNothing() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids, toList: list.id)
+        let before = repo.data
+        store.failNextSave = true
+        XCTAssertThrowsError(try repo.later(contactId: ids[0], listId: list.id))
+        XCTAssertEqual(repo.data, before)
+        XCTAssertEqual(store.stored, before)
+    }
+
+    func testMovingSomeoneNotOnTheListSaysSo() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family")
+        XCTAssertThrowsError(try repo.later(contactId: ids[0], listId: list.id)) {
+            XCTAssertEqual($0 as? OrbitError, .membershipMissing)
+        }
+    }
+
+    func testIgnoredPausedAndArchivedPeopleAreLeftOut() throws {
+        let ids = try seed(["Ana", "Ben", "Cy", "Dee"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids, toList: list.id)
+        var data = repo.data
+        data.contacts[0].isIgnored = true
+        data.contacts[1].pausedUntil = T0.addingTimeInterval(3600)
+        data.contacts[2].isArchived = true
+        repo = try OrbitRepository(persistence: InMemoryPersistence(data), clock: clock)
+        XCTAssertEqual(repo.sequence(listId: list.id).map(\.contact.displayName), ["Dee"])
+    }
+
+    func testHowOftenWritesKeepInTouchWithBothBounds() throws {
+        let list = try repo.createList(name: "Late", template: .lateNight)
+        try repo.setHowOften(listId: list.id, hours: 720)
+        let stored = try XCTUnwrap(repo.list(list.id))
+        XCTAssertEqual(stored.template, .keepInTouch)
+        let params = try RuleParams.decode(json: try XCTUnwrap(stored.paramsOverrideJSON))
+        XCTAssertEqual(params, .keepInTouch(RuleParams.KeepInTouch.defaults.withIntervalHours(720)))
+    }
+
+    func testFilePersistenceRoundTripsExactly() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = FilePersistence(url: url)
+        XCTAssertEqual(try file.load(), OrbitData(), "no file reads as empty")
+
+        let fileRepo = try OrbitRepository(persistence: file, clock: TestClock(T0.addingTimeInterval(0.25)))
+        try fileRepo.importContacts([ImportedContact(identifier: "a", displayName: "Ana", phoneNumbers: ["+44 20 7946 0000"])])
+        try fileRepo.startCall(contactId: fileRepo.data.contacts[0].id)
+        XCTAssertEqual(try file.load(), fileRepo.data)
+    }
+}
