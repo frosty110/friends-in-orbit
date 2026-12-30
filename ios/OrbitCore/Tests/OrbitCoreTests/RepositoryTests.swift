@@ -106,6 +106,18 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(repo.calls(contactId: ids[0]).count, 1)
     }
 
+    func testLoggingAnOlderCallKeepsTheScheduleFromTheLatestOne() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family")
+        try repo.add(contactIds: ids, toList: list.id)
+        try repo.logManualCall(contactId: ids[0])
+        let afterToday = repo.memberships(listId: list.id)[0].nextDueAt
+        XCTAssertEqual(afterToday, T0.addingTimeInterval(48 * 3600))
+        try repo.logManualCall(contactId: ids[0], at: T0.addingTimeInterval(-7 * 24 * 3600))
+        XCTAssertEqual(repo.memberships(listId: list.id)[0].nextDueAt, afterToday)
+        XCTAssertEqual(repo.calls(contactId: ids[0]).count, 2, "the older call is still history")
+    }
+
     func testAFailedSaveThrowsAndChangesNothing() throws {
         let ids = try seed(["Ana"])
         let list = try repo.createList(name: "Family")

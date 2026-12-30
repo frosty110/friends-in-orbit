@@ -210,7 +210,9 @@ public final class OrbitRepository {
 
     /// Stores a call and reschedules the person on every list they are on
     /// (DOM-06), with skips reset, in one save. An attempt reschedules too:
-    /// the engines give it the short flat cooldown.
+    /// the engines give it the short flat cooldown. A call older than the
+    /// person's latest one (a manual entry for last week) is stored as history
+    /// and reschedules nothing: the schedule follows the latest call.
     @discardableResult
     public func log(_ draft: CallEventDraft, clearingPending: Bool) throws -> CallEvent {
         var stored: CallEvent?
@@ -224,8 +226,10 @@ public final class OrbitRepository {
                 durationSec: draft.durationSec,
                 source: draft.source
             )
+            let latestBefore = d.callEvents.filter { $0.contactId == contact.id }.map(\.occurredAt).max()
             d.callEvents.append(event)
-            for i in d.memberships.indices where d.memberships[i].contactId == contact.id {
+            let isLatest = latestBefore.map { event.occurredAt >= $0 } ?? true
+            for i in d.memberships.indices where isLatest && d.memberships[i].contactId == contact.id {
                 guard let list = d.lists.first(where: { $0.id == d.memberships[i].listId }) else { continue }
                 d.memberships[i].nextDueAt = try Schedule.nextDueAfterCall(event, contact: contact, list: list, clock: clock)
                 d.memberships[i].skipCount = 0

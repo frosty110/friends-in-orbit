@@ -36,4 +36,17 @@ final class ContactIngestTests: XCTestCase {
         ], into: &data, normalizer: us, now: T0)
         XCTAssertEqual(third, ContactIngest.Result())
     }
+
+    func testANewNumberUnderTheSameIdentifierReplacesTheOldOne() {
+        var data = OrbitData()
+        _ = ContactIngest.merge([ImportedContact(identifier: "a", displayName: "Ana", phoneNumbers: ["555-010-0001"])], into: &data, normalizer: us, now: T0)
+        let r = ContactIngest.merge([ImportedContact(identifier: "a", displayName: "Ana", phoneNumbers: ["555-010-0002"])], into: &data, normalizer: us, now: T0)
+        XCTAssertEqual(r, ContactIngest.Result(inserted: 0, refreshed: 1, orphaned: 0))
+        XCTAssertEqual(data.contacts.count, 1)
+        XCTAssertEqual(data.contacts[0].normalizedPhone, "+15550100002")
+        XCTAssertEqual(data.contacts[0].phoneNumber, "555-010-0002")
+
+        // Reading it again matches by the new number and changes nothing.
+        XCTAssertEqual(ContactIngest.merge([ImportedContact(identifier: "a", displayName: "Ana", phoneNumbers: ["555-010-0002"])], into: &data, normalizer: us, now: T0), ContactIngest.Result())
+    }
 }

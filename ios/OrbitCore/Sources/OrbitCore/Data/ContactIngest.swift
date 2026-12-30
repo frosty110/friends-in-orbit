@@ -53,6 +53,15 @@ public enum ContactIngest {
                 var c = data.contacts[i]
                 let before = c
                 if !name.isEmpty { c.displayName = name }
+                // Matched by identifier with a new number: the person changed
+                // their number. The model keeps one number, so take the new one,
+                // unless another Orbit contact already has it.
+                if c.normalizedPhone != normalized, indexByPhone[normalized] == nil {
+                    indexByPhone[c.normalizedPhone] = nil
+                    c.phoneNumber = raw
+                    c.normalizedPhone = normalized
+                    indexByPhone[normalized] = i
+                }
                 c.phoneContactIdentifier = person.identifier
                 c.isOrphaned = false
                 if c != before {
