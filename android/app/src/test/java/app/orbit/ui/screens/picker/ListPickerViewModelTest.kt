@@ -67,6 +67,7 @@ class ListPickerViewModelTest {
         // Fixture repair — ctor widened with RuleTemplateRepository
         // for the inline-create path.
         val templateRepo = FakeRuleTemplateRepository()
+        val widgetRefreshes = mutableListOf<Unit>()
         val savedState = SavedStateHandle(
             buildMap<String, Any?> {
                 if (contactIdArg != null) put("contactId", contactIdArg)
@@ -87,8 +88,9 @@ class ListPickerViewModelTest {
             appScope = appScope
                 ?: CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher),
             savedStateHandle = savedState,
+            widgetRefreshTrigger = { widgetRefreshes += Unit },
         )
-        return Setup(vm, contactRepo, listRepo, membershipDao, undoStack, commitBus, templateRepo)
+        return Setup(vm, contactRepo, listRepo, membershipDao, undoStack, commitBus, templateRepo, widgetRefreshes)
     }
 
     private data class Setup(
@@ -99,6 +101,7 @@ class ListPickerViewModelTest {
         val undoStack: UndoStack,
         val commitBus: PickerCommitBus,
         val templateRepo: FakeRuleTemplateRepository,
+        val widgetRefreshes: List<Unit>,
     )
 
     private fun seedReadyFor(setup: Setup, contactId: Long = 12L) {
@@ -479,6 +482,20 @@ class ListPickerViewModelTest {
             assertEquals(UNDO, event.actionLabel)
         }
         assertEquals(1, s.membershipDao.insertCalls.size)
+    }
+
+    /** WIDGET-06: this commit writes past the use cases, so it refreshes the widgets itself. */
+    @Test
+    fun `a commit and its Undo each refresh the widgets`() = runTest {
+        val s = fixture(contactIdArg = "c-12")
+        seedReadyFor(s, contactId = 12L)
+        s.vm.onToggleListSelect(1L)
+
+        s.vm.onCommit()
+        assertEquals(1, s.widgetRefreshes.size)
+
+        s.undoStack.take()!!.inverse()
+        assertEquals(2, s.widgetRefreshes.size)
     }
 
     @Test

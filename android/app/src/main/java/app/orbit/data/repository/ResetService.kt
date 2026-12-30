@@ -165,9 +165,9 @@ open class ResetService @Inject constructor(
         // 5. One final widget refresh AFTER the wipe (WIDGET-06): placed
         //    widgets still show the last surfaced person's name, a privacy
         //    problem after an explicit reset. refreshNow, not the debounced
-        //    scheduleImmediate: the 30 second debounce exists for bulk edits
-        //    (WIDGET-05), and here it kept the wiped name on the home screen
-        //    for half a minute after the user confirmed erasing everything.
+        //    scheduleImmediate: the debounce exists for bulk edits (WIDGET-05),
+        //    and nothing here is worth waiting for once the user has
+        //    confirmed erasing everything.
         //    This re-renders "All quiet for now." at once. It MUST accompany
         //    cancelAll: cancel-only would leave the stale name until the next
         //    cold start re-registers the periodic sweep (OrbitApp.onCreate runs

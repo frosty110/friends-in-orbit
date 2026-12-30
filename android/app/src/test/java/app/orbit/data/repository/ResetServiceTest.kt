@@ -150,12 +150,12 @@ class ResetServiceTest {
 
         // Seed the widget works the scheduler owns (debounced one-time +
         // hourly periodic sweep) so the test proves resetAll cancels both.
-        // The 30s/1h delays keep them ENQUEUED under the synchronous executor.
+        // Their delays (the debounce and an hour) keep them ENQUEUED under the synchronous executor.
         WidgetUpdateScheduler.scheduleImmediate(context)
         WidgetUpdateScheduler.schedulePeriodic(context)
         val debouncedRefresh = wm.getWorkInfosForUniqueWork(WidgetUpdateScheduler.UNIQUE_WORK).get().single()
         assertEquals(WorkInfo.State.ENQUEUED, debouncedRefresh.state)
-        assertEquals(30_000L, debouncedRefresh.initialDelayMillis, "the pending refresh is the debounced one")
+        assertEquals(WidgetUpdateScheduler.REFRESH_DELAY_MS, debouncedRefresh.initialDelayMillis, "the pending refresh is the debounced one")
         assertTrue(statesFor(wm, WidgetUpdateScheduler.PERIODIC_WORK).isNotEmpty())
 
         // Seed Room + prefs with post-onboarding state.

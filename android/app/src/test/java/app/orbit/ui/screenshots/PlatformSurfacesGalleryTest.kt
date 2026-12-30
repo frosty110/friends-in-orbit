@@ -185,6 +185,7 @@ class PlatformSurfacesGalleryTest {
         val tones = orbitWidgetAvatarTones(ThemeSettings.DEFAULT)
         val sizePx = (56 * context.resources.displayMetrics.density).roundToInt()
         fun person(name: String, photo: Bitmap?): WidgetPerson = WidgetPerson(
+            contactId = 1L,
             name = name,
             face = WidgetFace(
                 photo = photo,

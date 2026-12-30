@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 /**
  * One person on a widget.
  *
- * [name] is what the widget writes: the display name, or the curtain's word
+ * [contactId] says whom Later moves (WIDGET-17). [name] is what the widget writes: the display name, or the curtain's word
  * ("Contact", `components_curtain_contact`) when that widget hides names
  * (WIDGET-15). [face] is null then too, which draws a silhouette. [openIntent] opens
  * the deck of the list that surfaced them, with them on top (WIDGET-08);
@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
  * `actionStartActivity` where they are used.
  */
 class WidgetPerson(
+    val contactId: Long,
     val name: String,
     val face: WidgetFace?,
     val openIntent: Intent,
@@ -71,6 +72,7 @@ suspend fun widgetPeople(
     val maskedName = context.getString(R.string.components_curtain_contact)
     (listOfNotNull(data.primary) + data.alternatives).take(max).map { contact ->
         WidgetPerson(
+            contactId = contact.id,
             name = if (namesHidden) maskedName else contact.displayName,
             face = if (namesHidden) null else face(context, contact, sizePx, tones),
             openIntent = openIntent(context, data.listIdByContactId[contact.id]),

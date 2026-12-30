@@ -34,7 +34,7 @@ class PauseContactUseCase @Inject constructor(
         contactRepo.setPausedUntil(contactId, pausedUntil)
         // WIDGET-06: a paused person drops out of the cross-list surface, so the
         // widgets must stop offering them (with a live Call button) within the
-        // 30s debounce rather than at the hourly sweep. The unpause paths write
+        // debounce rather than at the hourly sweep. The unpause paths write
         // setPausedUntil from their ViewModels and fire the trigger beside it.
         widgetRefreshTrigger.scheduleRefresh()
     }

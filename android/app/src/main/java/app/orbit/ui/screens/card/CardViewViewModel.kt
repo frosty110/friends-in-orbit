@@ -20,6 +20,7 @@ import app.orbit.data.repository.CallEventRepository
 import app.orbit.data.repository.ListRepository
 import app.orbit.data.repository.WaitingCalls
 import app.orbit.domain.CallLogResyncTrigger
+import app.orbit.domain.WidgetRefreshTrigger
 import app.orbit.domain.clock.Clock
 import app.orbit.domain.model.isConnection
 import app.orbit.domain.model.lastSpokeAt
@@ -139,6 +140,10 @@ class CardViewViewModel @Inject constructor(
     private val clock: Clock,
     private val zoneId: ZoneId,
     private val savedStateHandle: SavedStateHandle,
+    // WIDGET-06: Undo writes the schedule back itself, past the use cases that
+    // refresh the widgets. Trailing, with the no-op default the use cases use;
+    // Hilt binds the real one (WidgetModule).
+    private val widgetRefreshTrigger: WidgetRefreshTrigger = WidgetRefreshTrigger { },
 ) : ViewModel() {
 
     // listId arrives as a String. One that does not parse as Long (a bad deep
@@ -492,6 +497,10 @@ class CardViewViewModel @Inject constructor(
                 )
                 listRepo.recomputeDueCountForList(membership.listId, clock.now())
             }
+            // WIDGET-06: the Later or Sooner refreshed the widgets, so its Undo
+            // must too. Until 2026-12-25 it did not, and the widget kept the
+            // order the user had just undone until the hourly sweep.
+            widgetRefreshTrigger.scheduleRefresh()
         }
         undoStack.put(UndoStack.PendingUndo(inverse))
         val token = ++undoToken
