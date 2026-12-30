@@ -80,6 +80,15 @@ public final class OrbitRepository {
         )
     }
 
+    /// When you last spoke: the latest connection, never an attempt. Android's
+    /// `lastSpokeAt` (HOME-3); attempts still count for scheduling.
+    public func lastSpokeAt(contactId: Int64) -> Date? {
+        data.callEvents
+            .filter { $0.contactId == contactId && $0.source != .attempt }
+            .map(\.occurredAt)
+            .max()
+    }
+
     public func calls(contactId: Int64) -> [CallEvent] {
         data.callEvents.filter { $0.contactId == contactId }.sorted { $0.occurredAt > $1.occurredAt }
     }

@@ -66,6 +66,7 @@ final class AppModel {
         return Rhythm.week(calls: calls, today: Date())
     }
 
+    func lastSpokeAt(contactId: Int64) -> Date? { _ = revision; return repository?.lastSpokeAt(contactId: contactId) }
     func memberCount(listId: Int64) -> Int { _ = revision; return repository?.memberCount(listId: listId) ?? 0 }
     func contact(_ id: Int64) -> Contact? { _ = revision; return repository?.contact(id) }
     func list(_ id: Int64) -> OrbitList? { _ = revision; return repository?.list(id) }

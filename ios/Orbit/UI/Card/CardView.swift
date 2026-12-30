@@ -96,7 +96,8 @@ private struct PersonCard: View {
     }
 
     private var lastLine: String {
-        guard let last = person.lastCalledAt else { return "No calls yet." }
+        // An attempt is not a conversation (HOME-3's lastSpokeAt).
+        guard let last = model.lastSpokeAt(contactId: person.contact.id) else { return "No calls yet." }
         return DueWording.spoke(last, now: Date())
     }
 }

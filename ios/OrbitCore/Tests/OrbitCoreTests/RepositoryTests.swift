@@ -31,6 +31,15 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(repo.memberCount(listId: list.id), 2)
     }
 
+    /// Codex on PR 31: "Didn't connect" must not read as "Spoke today".
+    func testAnAttemptIsNotWhenYouLastSpoke() throws {
+        let id = try seed(["Ana"])[0]
+        XCTAssertNil(repo.lastSpokeAt(contactId: id))
+        _ = try repo.logManualCall(contactId: id, at: T0.addingTimeInterval(-hours(48)))
+        _ = try repo.log(CallEventDraft(contactId: id, occurredAt: T0, durationSec: 0, direction: .outgoing, source: .attempt), clearingPending: false)
+        XCTAssertEqual(repo.lastSpokeAt(contactId: id), T0.addingTimeInterval(-hours(48)))
+    }
+
     func testCreatingAListNeedsAName() {
         XCTAssertThrowsError(try repo.createList(name: "   ")) { XCTAssertEqual($0 as? OrbitError, .emptyListName) }
         XCTAssertTrue(repo.lists.isEmpty)
