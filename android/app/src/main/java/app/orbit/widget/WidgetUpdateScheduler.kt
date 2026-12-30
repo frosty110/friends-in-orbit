@@ -11,6 +11,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import app.orbit.domain.usecase.WidgetLaterUseCase
 import java.util.concurrent.TimeUnit
 import timber.log.Timber
 
@@ -50,6 +51,9 @@ object WidgetUpdateScheduler {
     /** Unique work name for the 1-hour periodic sweep. */
     const val PERIODIC_WORK = "orbit_widget_periodic"
 
+    /** Unique work name for the redraw that takes a widget's Undo away. */
+    const val UNDO_EXPIRY_WORK = "orbit_widget_undo_expiry"
+
     /** WIDGET-05: how long a refresh waits for the writes to stop. */
     const val REFRESH_DELAY_MS = 500L
 
@@ -72,6 +76,20 @@ object WidgetUpdateScheduler {
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /**
+     * WIDGET-18: redraws once the newest Undo has had its time, so the button
+     * goes away by itself. Its own name: under [UNIQUE_WORK] any write in those
+     * seconds would replace it. A late run only leaves the button up longer,
+     * and WidgetLaterUseCase guards what a late tap may write.
+     */
+    fun scheduleUndoExpiry(context: Context) {
+        val request = OneTimeWorkRequestBuilder<WidgetUpdateWorker>()
+            .setInitialDelay(WidgetLaterUseCase.UNDO_SHOWN_FOR.toMillis(), TimeUnit.MILLISECONDS)
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(UNDO_EXPIRY_WORK, ExistingWorkPolicy.REPLACE, request)
     }
 
     /**
@@ -136,7 +154,7 @@ object WidgetUpdateScheduler {
     }
 
     /**
-     * WIDGET-17: redraws one widget now, after a tap on it ([LaterAction]).
+     * WIDGET-17: redraws one widget now, after a tap on it ([LaterAction], [UndoLaterAction]).
      * [redraw], not a bare update: the tap changed who the widget shows, and
      * the tap itself often lands in a running session. The other widgets
      * follow through the write's own debounced refresh (WIDGET-06). A redraw
@@ -190,7 +208,8 @@ object WidgetUpdateScheduler {
     }
 
     /**
-     * Cancels both the debounced one-time work and the 1-hour periodic sweep.
+     * Cancels the debounced one-time work, the Undo expiry and the 1-hour
+     * periodic sweep.
      *
      * Called from [app.orbit.data.repository.ResetService.resetAll] (the
      * Settings "delete all data" path) so orphaned WorkManager records do not
@@ -201,6 +220,7 @@ object WidgetUpdateScheduler {
     fun cancelAll(context: Context) {
         val wm = WorkManager.getInstance(context)
         wm.cancelUniqueWork(UNIQUE_WORK)
+        wm.cancelUniqueWork(UNDO_EXPIRY_WORK)
         wm.cancelUniqueWork(PERIODIC_WORK)
     }
 }

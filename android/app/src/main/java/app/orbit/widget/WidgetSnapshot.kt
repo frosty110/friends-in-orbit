@@ -58,7 +58,8 @@ import timber.log.Timber
  * [chooseListIntent] is non-null only when the widget's list is archived or
  * deleted (WIDGET-14): the widget then draws "Choose a list", which opens its
  * settings, instead of [people]. [emptyTapIntent] is the empty state's tap:
- * the widget's one list's deck, or Orbit for every list. [settings] are the
+ * the widget's one list's deck, or Orbit for every list. [undoToken] is non-null
+ * for the seconds after a Later on this widget (WIDGET-18). [settings] are the
  * ones it was built from, so a running session can tell when they change.
  */
 class WidgetSnapshot(
@@ -67,6 +68,7 @@ class WidgetSnapshot(
     val colors: ColorProviders,
     val emptyTapIntent: Intent,
     val chooseListIntent: Intent?,
+    val undoToken: Long?,
 )
 
 /**
@@ -98,6 +100,7 @@ suspend fun widgetSnapshot(context: Context, glanceId: GlanceId, max: Int): Widg
             is WidgetSource.OneList -> openListIntent(context, source.listId)
         },
         chooseListIntent = if (data.sourceMissing) widgetSettingsIntent(context, appWidgetId) else null,
+        undoToken = laterEntryPoint(context).widgetLaterUseCase().undoToken(appWidgetId),
     )
 }
 
