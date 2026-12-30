@@ -1,10 +1,12 @@
 # call-detection
 
 **Status:** in-progress
-**Last reviewed:** 2026-10-07 (the call-log trigger that wakes Orbit after a call, for NOTIF-16)
+**Last reviewed:** 2026-12-30 (the iPhone approach, CALL-08 to CALL-12). Before that, 2026-10-07 (the call-log trigger that wakes Orbit after a call, for NOTIF-16)
 **Ground truth:**
 - Code: `android/app/src/main/java/app/orbit/calllog/` (`CallLogSyncWorker`, `CallLogReconciler`, `ContentObserverController`, `CallLogTriggerWorker`, `PhoneNumberNormalizer`), `android/app/src/main/java/app/orbit/data/android/CallLogReader.kt`
 - Tests: `android/app/src/test/java/app/orbit/calllog/` (`CallLogSyncWorkerTest`, `CallLogReconcilerTest`, `ContentObserverControllerTest`, `CallLogTriggerWorkerTest`, `PhoneNumberNormalizerTest`)
+- iOS code: `ios/OrbitCore/Sources/OrbitCore/Domain/CallLogging/` (the policy; the Call button and the prompt come with the iPhone screens)
+- iOS tests: `ios/OrbitCore/Tests/OrbitCoreTests/CallLoggingTests.swift`
 
 ---
 
@@ -39,6 +41,16 @@ As a user, I grant CALL_LOG permission during onboarding. From then on, the app 
 **Cooldown weighting.** Incoming calls count as 50% cooldown reset by default; user-configurable per rule (see `features/rule-engine/README.md`).
 
 **After a call.** A missed call raises no notification: it surfaces the person in the deck (ADR 0009; the "they called you, want to call back?" follow-up was removed on 2026-07-03, and this paragraph described it until 2026-10-07). A connected call of a minute or more with someone on a list waits for a note on Home (NOTE-05), and, when it ends while Orbit is closed, the sync that reads it posts "How was your call with Kai?" (NOTIF-16).
+
+**iPhone (planned app in `ios/`, decided 2026-12-30).** Everything above is the Android app, which reads the system call log. iOS gives apps no call history: CallKit's `CXCallObserver` tells an app that a call started, connected or ended, never who it was with. So the iPhone app learns about calls differently. The approach below is the default the coordinator picked when the owner asked for the iPhone app to be built without choosing one (2026-12-30); the owner can change it, and the code keeps it in one swappable place (CALL-11).
+
+- **CALL-08: iPhone logs the calls it starts.** Tapping Call in Orbit records a pending call for the person on screen (who, and when), then hands the number to the Phone app. A call placed from the Phone app, FaceTime or anywhere else is not seen.
+- **CALL-09: The observer is a hint, not a source.** While Orbit is alive, `CXCallObserver` notes whether the outgoing call connected and for how long. iOS suspends Orbit soon after the Phone app takes over, so the hint is often missing, and nothing is logged from it alone.
+- **CALL-10: Confirmed on return.** When Orbit comes back to the front with a pending call, it asks "Did you reach Kai?" with two answers. Reached logs a connected outgoing call, stored with `source = CALL_LOG` (on iPhone the source means "a call Orbit saw", so the rule engines stay identical to Android's) and the observed length when there is one, else 0 seconds, which the engines read as an ordinary call at the base cadence. Didn't connect logs an attempt (`source = ATTEMPT`), exactly like an unanswered outgoing call on Android. When the observer saw the call end, the matching answer is suggested; the user still picks. A call still in progress waits for the next return. Back within 5 seconds with nothing observed counts as backing out and logs nothing; a pending call older than 12 hours is dropped rather than asked about.
+- **CALL-11: One swappable policy.** The decision lives in `CallLoggingPolicy` (`ios/OrbitCore/Sources/OrbitCore/Domain/CallLogging/CallLogging.swift`); `ConfirmOnReturnPolicy` is today's. The alternatives considered: log Orbit's calls without asking, using the observer alone (less friction, but a call that rang out unseen still counts), or ask after every call who it was with (covers calls placed outside Orbit, at the cost of a question each time).
+- **CALL-12: Calls outside Orbit are logged by hand.** The existing manual log (`source = MANUAL`) covers a call made from the Phone app or in person, as it does on Android for a connection the call log cannot see.
+
+Tests: `ios/OrbitCore/Tests/OrbitCoreTests/CallLoggingTests.swift` (the policy, CALL-10) and the engine ports beside it.
 
 ### Acceptance criteria
 

@@ -14,9 +14,10 @@
     "android:emu:run": "yarn android:emu:install && adb -e shell am start -n io.github.frosty110.orbit.debug/app.orbit.MainActivity",
     "android:emu:start": "nohup \"$HOME/Library/Android/sdk/emulator/emulator\" -avd orbit -no-snapshot-save -no-boot-anim > /tmp/emulator.log 2>&1 & echo 'emulator booting — adb devices will show it in ~30s'",
     "android:devices": "adb devices -l",
-    "ios:open": "open ios/Orbit.xcodeproj",
-    "ios:build": "xcodebuild build -project ios/Orbit.xcodeproj -scheme Orbit -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO",
-    "ios:test": "udid=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\\(([0-9A-F-]{36})\\)' | grep -oE '[0-9A-F-]{36}') && xcodebuild test -project ios/Orbit.xcodeproj -scheme Orbit -destination \"id=$udid\" CODE_SIGNING_ALLOWED=NO"
+    "ios:generate": "cd ios && xcodegen generate",
+    "ios:open": "yarn ios:generate && open ios/Orbit.xcodeproj",
+    "ios:build": "yarn ios:generate && xcodebuild build -project ios/Orbit.xcodeproj -scheme Orbit -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO",
+    "ios:test": "cd ios/OrbitCore && swift test"
   },
   "packageManager": "yarn@4.9.4+sha512.7b1cb0b62abba6a537b3a2ce00811a843bea02bcf53138581a6ae5b1bf563f734872bd47de49ce32a9ca9dcaff995aa789577ffb16811da7c603dcf69e73750b"
 }

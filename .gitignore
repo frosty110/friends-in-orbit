@@ -8,7 +8,10 @@ android/.idea/
 android/.cxx/
 *.iml
 
-# iOS / Xcode (ios/)
+# iOS / Xcode (ios/). Orbit.xcodeproj is generated from ios/project.yml.
+ios/Orbit.xcodeproj/
+ios/OrbitCore/.build/
+ios/OrbitCore/.swiftpm/
 ios/build/
 ios/DerivedData/
 xcuserdata/

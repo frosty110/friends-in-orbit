@@ -1,9 +1,10 @@
 # Working in this repo
 
 Orbit is an Android app (Kotlin + Jetpack Compose, Room, Hilt) for calling the
-people you keep meaning to call. An iPhone app (SwiftUI) is planned in `ios/`
-but not started: it waits on how it learns about calls, since iOS can't read
-call history. Don't start it without that decision in the feature specs. This file is the working contract for AI
+people you keep meaning to call. An iPhone app (SwiftUI) is being built in `ios/`,
+in reviewable steps listed in `ios/README.md`. iOS can't read call history, so
+it logs calls started from Orbit and confirms them on return (CALL-08 to
+CALL-12 in `features/call-detection/README.md`). This file is the working contract for AI
 sessions. Read it first; it is short on purpose.
 
 ## Start here

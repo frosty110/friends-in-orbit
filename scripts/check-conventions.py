@@ -61,8 +61,11 @@ PII_FREE_PACKAGES = ["ui", "domain", "data", "nav"]
 LOGGING_CALL = re.compile(r"\bTimber\s*\.|\bandroid\.util\.Log\b|(?<![\w.])Log\.[dviwe]\s*\(|(?<![\w.])println\s*\(")
 # Swift's ways to write a log line. A `Logger(...)` built in a PII-bearing layer
 # is the smell on its own: its `.debug(...)` calls look like any other method.
+# `os.` is allowed in front: `os.Logger(...)` and `os.os_log(...)` are the
+# module-qualified spellings of the same calls (a plain `.Logger(` after any
+# other receiver is still not matched).
 SWIFT_LOGGING_CALL = re.compile(
-    r"(?<![\w.])(?:print|debugPrint|dump|NSLog|os_log)\s*\(|(?<![\w.])Logger\s*\("
+    r"(?<![\w.])(?:os\.)?(?:print|debugPrint|dump|NSLog|os_log|Logger)\s*\("
 )
 
 # `rules.md §Design 3`, `rules.md Design 3`, `rules.md design rule 5`,
