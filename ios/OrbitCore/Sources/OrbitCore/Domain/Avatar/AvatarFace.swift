@@ -15,7 +15,7 @@ public enum AvatarFace {
     }
 
     /// Which of `count` palette entries a name gets: Java's string hash over
-    /// UTF-16 units with 32-bit wraparound, as Android computes it, so the
+    /// 16-bit (UTF16) code units with 32-bit wraparound, as Android computes it, so the
     /// same name lands on the same colour.
     public static func paletteIndex(_ name: String, count: Int) -> Int {
         precondition(count > 0)
