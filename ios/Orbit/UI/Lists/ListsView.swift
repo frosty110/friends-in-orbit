@@ -16,7 +16,7 @@ struct ListsView: View {
                 ForEach(model.lists) { list in
                     NavigationLink(value: Route.list(list.id)) {
                         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
-                            Text(list.name)
+                            Text(model.name(list))
                                 .font(OrbitTheme.Typography.body)
                                 .foregroundStyle(OrbitTheme.Colors.foreground)
                             Text(summary(list))
@@ -37,13 +37,13 @@ struct ListsView: View {
                 Section("Archived") {
                     ForEach(model.archivedLists) { list in
                         HStack {
-                            Text(list.name)
+                            Text(model.name(list))
                                 .font(OrbitTheme.Typography.body)
                                 .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
                             Spacer()
                             Button("Restore") { model.restore(listId: list.id) }
                                 .frame(minWidth: OrbitTheme.tapMinimum, minHeight: OrbitTheme.tapMinimum)
-                                .accessibilityLabel("Restore \(list.name)")
+                                .accessibilityLabel("Restore \(model.name(list))")
                         }
                     }
                 }
@@ -85,10 +85,18 @@ struct ListSettingsView: View {
         Form {
             Section("Name") {
                 HStack {
-                    TextField("List name", text: $name)
-                        .font(OrbitTheme.Typography.body)
-                        .submitLabel(.done)
-                        .onSubmit(save)
+                    // PRIV-03 covers text fields too: under the curtain the
+                    // field gives way to the masked word, keeping the edit.
+                    if model.curtain {
+                        Text(AppModel.Names.list)
+                            .font(OrbitTheme.Typography.body)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        TextField("List name", text: $name)
+                            .font(OrbitTheme.Typography.body)
+                            .submitLabel(.done)
+                            .onSubmit(save)
+                    }
                     if name.trimmingCharacters(in: .whitespacesAndNewlines) != (model.list(listId)?.name ?? "") {
                         Button("Save list name", action: save)
                             .frame(minHeight: OrbitTheme.tapMinimum)
@@ -122,10 +130,10 @@ struct ListSettingsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
-        .navigationTitle(model.list(listId)?.name ?? "")
+        .navigationTitle(model.name(model.list(listId)))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { name = model.list(listId)?.name ?? "" }
-        .confirmationDialog("Archive \(model.list(listId)?.name ?? "this list")?", isPresented: $confirmingArchive, titleVisibility: .visible) {
+        .confirmationDialog("Archive \(model.name(model.list(listId), or: "this list"))?", isPresented: $confirmingArchive, titleVisibility: .visible) {
             Button("Archive list", role: .destructive) {
                 if model.archive(listId: listId) { dismiss() }
             }

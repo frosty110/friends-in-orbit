@@ -16,6 +16,9 @@ struct OrbitApp: App {
                 .onAppear { appDelegate.model = model }
                 .onOpenURL { model.open($0) }
                 .onChange(of: scenePhase) { _, phase in
+                    // PRIV-03: down the moment Orbit stops being in front,
+                    // before iOS takes the app switcher's picture.
+                    model.setCurtain(phase != .active)
                     if phase == .active { model.didBecomeActive() }
                 }
         }
@@ -60,10 +63,10 @@ struct RootView: View {
     }
 
     private var confirmTitle: String {
-        guard let pending = model.confirmingCall, let name = model.contact(pending.contactId)?.displayName else {
+        guard let pending = model.confirmingCall, let contact = model.contact(pending.contactId) else {
             return "Did you reach them?"
         }
-        return "Did you reach \(name)?"
+        return "Did you reach \(model.name(contact))?"
     }
 }
 

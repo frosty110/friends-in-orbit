@@ -31,6 +31,20 @@ struct ContactsReader {
         try await store.requestAccess(for: .contacts)
     }
 
+    /// The address book's small photos for these people, by identifier
+    /// (WIDGET-11's "photo, else the monogram"). People without one, or
+    /// gone from the address book, are left out. One fetch for all of them.
+    func thumbnails(for identifiers: [String]) throws -> [String: Data] {
+        guard access == .granted, !identifiers.isEmpty else { return [:] }
+        let keys = [CNContactThumbnailImageDataKey as CNKeyDescriptor]
+        let found = try store.unifiedContacts(matching: CNContact.predicateForContacts(withIdentifiers: identifiers), keysToFetch: keys)
+        var photos: [String: Data] = [:]
+        for contact in found {
+            if let data = contact.thumbnailImageData { photos[contact.identifier] = data }
+        }
+        return photos
+    }
+
     /// Everyone with a phone number, as `ImportedContact`s.
     func readAll() throws -> [ImportedContact] {
         let keys: [CNKeyDescriptor] = [

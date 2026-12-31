@@ -30,7 +30,7 @@ struct WeekView: View {
             }
         }
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
-        .navigationTitle(model.list(listId)?.name ?? "")
+        .navigationTitle(model.name(model.list(listId)))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $openDay) { day in
             DaySheet(day: day) { contactId in
@@ -221,7 +221,7 @@ struct WeekView: View {
     }
 
     private func name(_ contactId: Int64) -> String {
-        model.contact(contactId)?.displayName ?? "Someone"
+        model.name(model.contact(contactId))
     }
 }
 
@@ -279,7 +279,7 @@ private struct DaySheet: View {
                 Section {
                     ForEach(day.calls) { call in
                         Button { open(call.contactId) } label: {
-                            CallRow(call: call, name: model.contact(call.contactId)?.displayName ?? "Someone")
+                            CallRow(call: call, name: model.name(model.contact(call.contactId)))
                         }
                         .buttonStyle(.plain)
                     }

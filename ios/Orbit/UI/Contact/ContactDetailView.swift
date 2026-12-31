@@ -22,8 +22,8 @@ struct ContactDetailView: View {
         return List {
             Section {
                 VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                    Avatar(name: contact.displayName, size: 72)
-                    Text(contact.displayName)
+                    PersonAvatar(contact: contact, size: 72)
+                    Text(model.name(contact))
                         .font(OrbitTheme.Typography.contactName)
                         .foregroundStyle(OrbitTheme.Colors.foreground)
                         .accessibilityAddTraits(.isHeader)
@@ -37,7 +37,7 @@ struct ContactDetailView: View {
                     }
                 }
                 .padding(.vertical, OrbitTheme.Spacing.s2)
-                Button("Call \(contact.displayName)") { model.call(contact) }
+                Button("Call \(model.name(contact))") { model.call(contact) }
                     .buttonStyle(AccentButtonStyle())
                     .listRowSeparator(.hidden)
                 Button("Log a connection") { model.logManualCall(contact) }
@@ -53,7 +53,7 @@ struct ContactDetailView: View {
                 }
                 ForEach(onLists) { list in
                     NavigationLink(value: Route.list(list.id)) {
-                        Text(list.name).font(OrbitTheme.Typography.body)
+                        Text(model.name(list)).font(OrbitTheme.Typography.body)
                     }
                     .frame(minHeight: OrbitTheme.tapMinimum)
                     .swipeActions {
@@ -64,7 +64,7 @@ struct ContactDetailView: View {
                 if !addable.isEmpty {
                     Menu("Add to lists") {
                         ForEach(addable) { list in
-                            Button(list.name) { model.add(contactIds: [contactId], to: list.id) }
+                            Button(model.name(list)) { model.add(contactIds: [contactId], to: list.id) }
                         }
                     }
                     .font(OrbitTheme.Typography.body)
@@ -74,7 +74,7 @@ struct ContactDetailView: View {
 
             Section("Calls") {
                 if calls.isEmpty {
-                    Text("When you and \(contact.displayName) talk, the call shows up here.")
+                    Text("When you and \(model.name(contact)) talk, the call shows up here.")
                         .font(OrbitTheme.Typography.body)
                         .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
                 }
@@ -86,7 +86,7 @@ struct ContactDetailView: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
-        .navigationTitle(contact.displayName)
+        .navigationTitle(model.name(contact))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -21,7 +21,7 @@ struct CallHistoryView: View {
                         Section(CallDays.title(day.start)) {
                             ForEach(day.calls) { call in
                                 NavigationLink(value: Route.contact(call.contactId)) {
-                                    CallRow(call: call, name: model.contact(call.contactId)?.displayName)
+                                    CallRow(call: call, name: model.contact(call.contactId).map { model.name($0) })
                                 }
                             }
                         }

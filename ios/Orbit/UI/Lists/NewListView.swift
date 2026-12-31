@@ -13,9 +13,16 @@ struct NewListView: View {
         NavigationStack {
             Form {
                 Section("Name") {
-                    TextField("Family, old friends…", text: $name)
-                        .font(OrbitTheme.Typography.body)
-                        .frame(minHeight: OrbitTheme.tapMinimum)
+                    // Masked under the curtain once something is typed (PRIV-03).
+                    if model.curtain && !name.isEmpty {
+                        Text(AppModel.Names.list)
+                            .font(OrbitTheme.Typography.body)
+                            .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum, alignment: .leading)
+                    } else {
+                        TextField("Family, old friends…", text: $name)
+                            .font(OrbitTheme.Typography.body)
+                            .frame(minHeight: OrbitTheme.tapMinimum)
+                    }
                 }
                 Section("How it paces people") {
                     Picker("Rhythm", selection: $template) {
@@ -98,8 +105,8 @@ struct ContactPickerView: View {
                 if chosen.contains(contact.id) { chosen.remove(contact.id) } else { chosen.insert(contact.id) }
             } label: {
                 HStack(spacing: OrbitTheme.Spacing.s3) {
-                    Avatar(name: contact.displayName, size: 36)
-                    Text(contact.displayName)
+                    PersonAvatar(contact: contact, size: 36)
+                    Text(model.name(contact))
                         .font(OrbitTheme.Typography.body)
                         .foregroundStyle(OrbitTheme.Colors.foreground)
                     Spacer()
@@ -113,7 +120,7 @@ struct ContactPickerView: View {
             }
             .accessibilityAddTraits(chosen.contains(contact.id) ? .isSelected : [])
         }
-        .searchable(text: $query, prompt: "Search people")
+        .searchable(text: model.masked($query), prompt: "Search people")
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

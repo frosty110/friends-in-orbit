@@ -80,7 +80,7 @@ private struct ListCard: View {
         let next = sequence.first
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
             HStack {
-                Text(list.name)
+                Text(model.name(list))
                     .font(OrbitTheme.Typography.listTile)
                     .foregroundStyle(OrbitTheme.Colors.foreground)
                 Spacer()
@@ -113,8 +113,8 @@ private struct ListCard: View {
     }
 
     private func nextLine(_ next: SequencedContact, now: Date) -> String {
-        if next.isDue(at: now) { return "Next: \(next.contact.displayName)" }
-        return "\(next.contact.displayName) comes up \(DueWording.when(next.nextDueAt, now: now))."
+        if next.isDue(at: now) { return "Next: \(model.name(next.contact))" }
+        return "\(model.name(next.contact)) comes up \(DueWording.when(next.nextDueAt, now: now))."
     }
 
     private func peopleCount(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
