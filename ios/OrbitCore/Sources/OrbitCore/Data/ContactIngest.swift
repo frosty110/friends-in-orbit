@@ -62,6 +62,15 @@ public enum ContactIngest {
                     c.normalizedPhone = normalized
                     indexByPhone[normalized] = i
                 }
+                // A phone match can move the row to another address-book
+                // identity. Keep the identifier index in step, or a later
+                // person with the old identifier would land on this row too.
+                if c.phoneContactIdentifier != person.identifier {
+                    if let old = c.phoneContactIdentifier, indexByIdentifier[old] == i {
+                        indexByIdentifier[old] = nil
+                    }
+                    indexByIdentifier[person.identifier] = i
+                }
                 c.phoneContactIdentifier = person.identifier
                 c.isOrphaned = false
                 if c != before {

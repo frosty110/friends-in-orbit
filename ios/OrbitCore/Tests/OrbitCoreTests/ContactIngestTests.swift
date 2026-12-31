@@ -49,4 +49,19 @@ final class ContactIngestTests: XCTestCase {
         // Reading it again matches by the new number and changes nothing.
         XCTAssertEqual(ContactIngest.merge([ImportedContact(identifier: "a", displayName: "Ana", phoneNumbers: ["555-010-0002"])], into: &data, normalizer: us, now: T0), ContactIngest.Result())
     }
+
+    /// Codex on PR 30: a number passing to another identity must not leave the
+    /// old identifier pointing at the row, or the next person overwrites it.
+    func testANumberThatMovesToSomeoneElseDoesNotSwallowTheNextPerson() {
+        var data = OrbitData()
+        _ = ContactIngest.merge([ImportedContact(identifier: "a", displayName: "Ana", phoneNumbers: ["555-010-0001"])], into: &data, normalizer: us, now: T0)
+        let r = ContactIngest.merge([
+            ImportedContact(identifier: "b", displayName: "Ben", phoneNumbers: ["555-010-0001"]),
+            ImportedContact(identifier: "a", displayName: "Ana", phoneNumbers: ["555-010-0002"]),
+        ], into: &data, normalizer: us, now: T0)
+        XCTAssertEqual(r, ContactIngest.Result(inserted: 1, refreshed: 1, orphaned: 0))
+        XCTAssertEqual(Set(data.contacts.map(\.displayName)), ["Ana", "Ben"])
+        XCTAssertEqual(data.contacts.first { $0.displayName == "Ben" }?.normalizedPhone, "+15550100001")
+        XCTAssertEqual(data.contacts.first { $0.displayName == "Ana" }?.normalizedPhone, "+15550100002")
+    }
 }

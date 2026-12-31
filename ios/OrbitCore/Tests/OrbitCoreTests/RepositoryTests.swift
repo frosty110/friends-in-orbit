@@ -19,6 +19,37 @@ final class RepositoryTests: XCTestCase {
         return repo.data.contacts.map(\.id)
     }
 
+    /// Codex on PR 31: the list and its people are one save.
+    func testAFailedSaveLeavesNoHalfMadeList() throws {
+        let ids = try seed(["Ana", "Ben"])
+        store.failNextSave = true
+        XCTAssertThrowsError(try repo.createList(name: "Family", contactIds: ids))
+        XCTAssertTrue(repo.lists.isEmpty)
+        XCTAssertTrue(repo.data.memberships.isEmpty)
+        let list = try repo.createList(name: "Family", contactIds: ids)
+        XCTAssertEqual(repo.lists.map(\.id), [list.id])
+        XCTAssertEqual(repo.memberCount(listId: list.id), 2)
+    }
+
+    /// Codex on PR 31: "Didn't connect" must not read as "Spoke today".
+    func testAnAttemptIsNotWhenYouLastSpoke() throws {
+        let id = try seed(["Ana"])[0]
+        XCTAssertNil(repo.lastSpokeAt(contactId: id))
+        _ = try repo.logManualCall(contactId: id, at: T0.addingTimeInterval(-hours(48)))
+        _ = try repo.log(CallEventDraft(contactId: id, occurredAt: T0, durationSec: 0, direction: .outgoing, source: .attempt), clearingPending: false)
+        XCTAssertEqual(repo.lastSpokeAt(contactId: id), T0.addingTimeInterval(-hours(48)))
+    }
+
+    /// Codex on PR 31 (P1): a new person is due at the sequencing clock, so
+    /// sequencing and the due check must use the same instant.
+    func testANewPersonIsDueAtTheInstantTheListWasSequenced() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family", contactIds: ids)
+        let later = T0.addingTimeInterval(90)
+        let head = try XCTUnwrap(repo.sequence(listId: list.id, at: later).first)
+        XCTAssertTrue(head.isDue(at: later))
+    }
+
     func testCreatingAListNeedsAName() {
         XCTAssertThrowsError(try repo.createList(name: "   ")) { XCTAssertEqual($0 as? OrbitError, .emptyListName) }
         XCTAssertTrue(repo.lists.isEmpty)
