@@ -88,7 +88,7 @@ checker in the same commit.
 3. **Done (PR 31):** Card View and the Call button: one person at a
    time, Later and Sooner, Log a connection, and the confirm-on-return prompt
    from CALL-10 ("Did you reach X?"), with CallKit telling the app whether the
-   call connected. Not yet: the swipe, undo, the curtain.
+   call connected. The swipe, undo and the curtain came in later PRs.
 4. **Done (PR 31):** Home for real: first run (contacts, then a first
    list), one card per list with its next person, and the week row (HOME-15).
    Not yet: the Week screen, so the rows don't open anything.

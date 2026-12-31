@@ -217,4 +217,24 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(timeline.entries.first?.snapshot.people.map(\.name), ["Ana"])
         XCTAssertEqual(timeline.lists, [])
     }
+
+    func testUndoOnTheWidgetTakesTheTapBackForTenSeconds() {
+        var queue = WidgetLaterQueue()
+        let tap = WidgetLaterQueue.Request(contactId: 1, listId: 7, tappedAt: T0)
+        queue.add(tap)
+        // Only the widget following that list offers it, and only for ten seconds.
+        XCTAssertEqual(queue.undoable(at: T0.addingTimeInterval(5), listId: 7), tap)
+        XCTAssertNil(queue.undoable(at: T0.addingTimeInterval(5), listId: nil))
+        XCTAssertNil(queue.undoable(at: T0.addingTimeInterval(10), listId: 7))
+        XCTAssertEqual(queue.undoEnds(after: T0), [T0.addingTimeInterval(10)])
+        // The newest tap's button; an old one can't take a newer tap back.
+        let newer = WidgetLaterQueue.Request(contactId: 2, listId: 7, tappedAt: T0.addingTimeInterval(3))
+        queue.add(newer)
+        XCTAssertEqual(queue.undoable(at: T0.addingTimeInterval(5), listId: 7), newer)
+        // Undo writes nothing to Orbit: the tap leaves the queue, and the
+        // person shows again at once. A second Undo tap does nothing.
+        XCTAssertTrue(queue.remove(newer.id))
+        XCTAssertFalse(queue.remove(newer.id))
+        XCTAssertEqual(queue.hidden(at: T0.addingTimeInterval(5)), [1])
+    }
 }

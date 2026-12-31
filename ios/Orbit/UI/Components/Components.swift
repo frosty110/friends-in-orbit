@@ -3,6 +3,9 @@ import SwiftUI
 /// The line at the bottom that says what just happened, or what failed.
 struct NoticeBar: View {
     let text: String
+    /// The words drawn, when the curtain masks a name in `text`; the timer
+    /// keys on `text`, so the curtain doesn't restart it.
+    var shown: String?
     /// "Undo", in place of OK, when the notice offers it (CARD-02).
     var undo: (() -> Void)?
     /// Which offer this is, so a second move with the same words (two
@@ -12,7 +15,7 @@ struct NoticeBar: View {
 
     var body: some View {
         HStack(spacing: OrbitTheme.Spacing.s3) {
-            Text(text)
+            Text(shown ?? text)
                 .font(OrbitTheme.Typography.body)
                 .foregroundStyle(OrbitTheme.Colors.background)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -45,7 +48,7 @@ struct ShowsNotices: ViewModifier {
             .safeAreaInset(edge: .bottom) {
                 if let notice = model.notice {
                     let offer = model.currentUndo
-                    NoticeBar(text: notice, undo: offer.map { o -> () -> Void in { model.undo(o) } }, offerId: offer?.id) { model.notice = nil }
+                    NoticeBar(text: notice, shown: model.shownNotice, undo: offer.map { o -> () -> Void in { model.undo(o) } }, offerId: offer?.id) { model.notice = nil }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }

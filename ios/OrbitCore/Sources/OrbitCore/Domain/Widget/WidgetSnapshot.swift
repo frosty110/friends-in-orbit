@@ -43,6 +43,11 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// backups.
     public static let folderName = "Widget"
     public static let fileName = "snapshot.json"
+    /// Address-book photos for the people on the timeline, one file each,
+    /// named by contact id (WIDGET-11), in the same folder kept out of
+    /// backups.
+    public static let photosFolderName = "Photos"
+    public static func photoFileName(_ contactId: Int64) -> String { "\(contactId).img" }
     /// "Call suggestions" shows the lead and up to two more (WIDGET-02).
     public static let maxPeople = 3
     /// How many of a list's queue are kept, so a few Laters on the widget
@@ -175,6 +180,12 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
         return ranked.map(\.person).filter { seen.insert($0.contactId).inserted }
     }
 
+    /// Everyone the timeline may show, so the app can hand the widget
+    /// their photos and drop the rest.
+    public var contactIds: Set<Int64> {
+        Set(entries.flatMap { entry in entry.snapshot.people + entry.byList.values.flatMap(\.people) }.map(\.contactId))
+    }
+
     /// The instants in (`now`, `end`] where a queued person's due time
     /// passes, a second after it like the app's own instants. The app
     /// collapses entries whose unfiltered faces don't change, so when a
@@ -275,6 +286,34 @@ public struct WidgetLaterQueue: Codable, Equatable, Sendable {
     public init(requests: [Request] = []) { self.requests = requests }
 
     public static let fileName = "laters.json"
+
+    /// How long the widget a Later was tapped on offers Undo (WIDGET-18).
+    public static let undoShownFor: TimeInterval = 10
+
+    /// The Later a widget following `listId` (nil: every list) may still
+    /// undo at `now`: its newest tap, while Orbit hasn't applied it and
+    /// within ten seconds. Undo takes that request out of the queue, so
+    /// Orbit never writes it; each button names its own request, so a tap
+    /// on an old picture can't undo a newer Later.
+    public func undoable(at now: Date, listId: Int64?) -> Request? {
+        requests
+            .filter { $0.listId == listId && now >= $0.tappedAt && now.timeIntervalSince($0.tappedAt) < Self.undoShownFor }
+            .max { $0.tappedAt < $1.tappedAt }
+    }
+
+    /// When pending Undo buttons leave, after `now`.
+    public func undoEnds(after now: Date) -> [Date] {
+        Set(requests.map { $0.tappedAt.addingTimeInterval(Self.undoShownFor) }).filter { $0 > now }.sorted()
+    }
+
+    /// Takes a tap back out. Returns whether it was still there; gone means
+    /// Orbit applied it already, or a second Undo tap came first.
+    @discardableResult
+    public mutating func remove(_ id: UUID) -> Bool {
+        let before = requests.count
+        requests.removeAll { $0.id == id }
+        return requests.count < before
+    }
 
     /// Adds a tap unless a pending one already covers it (see `covers`).
     /// Returns whether it was added.

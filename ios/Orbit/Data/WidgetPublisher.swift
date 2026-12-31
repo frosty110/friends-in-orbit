@@ -29,8 +29,10 @@ final class WidgetPublisher {
     /// Throws when the write fails, so the caller can say so (Code 3). A
     /// build without the App Group (an unsigned simulator build) has no
     /// shared folder and no widget to feed, so there is nothing to write.
-    func publish(_ timeline: WidgetTimeline) throws {
-        guard timeline != last, var fileURL = try fileURL() else { return }
+    /// Returns whether it wrote, so photos are refreshed only then.
+    @discardableResult
+    func publish(_ timeline: WidgetTimeline) throws -> Bool {
+        guard timeline != last, var fileURL = try fileURL() else { return false }
         // Readable after the first unlock, so the widget can draw on a
         // locked phone; the names on it are marked private, so iOS hides
         // them while it is locked.
@@ -42,6 +44,30 @@ final class WidgetPublisher {
         try fileURL.setResourceValues(values)
         last = timeline
         WidgetCenter.shared.reloadAllTimelines()
+        return true
+    }
+
+    /// Writes the photos of the people on the timeline (WIDGET-11), by
+    /// contact id, and removes every other one, so a face that left the
+    /// widget leaves the folder too. A file is rewritten only when its
+    /// bytes changed. Throws when a write fails (Code 3).
+    func publishPhotos(_ photos: [Int64: Data]) throws {
+        guard let folder = try fileURL()?.deletingLastPathComponent()
+            .appendingPathComponent(WidgetSnapshot.photosFolderName, isDirectory: true) else { return }
+        let files = FileManager.default
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        let keep = Set(photos.keys.map(WidgetSnapshot.photoFileName))
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where !keep.contains(name) {
+            try files.removeItem(at: folder.appendingPathComponent(name))
+        }
+        for (contactId, data) in photos {
+            var url = folder.appendingPathComponent(WidgetSnapshot.photoFileName(contactId))
+            if (try? Data(contentsOf: url)) == data { continue }
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try url.setResourceValues(values)
+        }
     }
 
     /// Hands the Laters tapped on the widget to `apply` (WIDGET-17) and

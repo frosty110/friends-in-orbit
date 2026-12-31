@@ -14,6 +14,14 @@ final class AppModel {
     private(set) var revision = 0
     /// A short message for the bottom of the screen: a result or a failure.
     var notice: String?
+    /// The privacy curtain (PRIV-03): Orbit isn't in front (the app
+    /// switcher, a call, the home screen), so names read "Contact" and list
+    /// names "List" everywhere, and photos are withheld. iOS takes the app
+    /// switcher's picture as the app goes inactive, so it shows the curtain.
+    private(set) var curtain = false
+    /// Notices that carry a name, by their words, with the same words for
+    /// the curtain. A notice without a name needs none.
+    private var noticeMasks: [String: String] = [:]
     /// The question "Did you reach Kai?" while it is open.
     var confirmingCall: PendingCall?
     var suggestedAnswer: CallAnswer?
@@ -30,6 +38,8 @@ final class AppModel {
     private let nudges = NudgeScheduler()
     private var replanning: Task<Void, Never>?
     private let widget = WidgetPublisher()
+    /// Address-book photos for avatars (WIDGET-11).
+    let photos = ContactPhotos()
     /// The navigation stack's screens past Home. One owner (Code 7): views
     /// push through NavigationLink values, a tapped nudge replaces it.
     var path: [Route] = []
@@ -51,6 +61,61 @@ final class AppModel {
         callObserver.onEnded = { [weak self] in
             MainActor.assumeIsolated { self?.checkPendingCall() }
         }
+    }
+
+    // MARK: The curtain (PRIV-03)
+
+    func setCurtain(_ on: Bool) { curtain = on }
+
+    /// A person's name as it may show now.
+    func name(_ contact: Contact?, or fallback: String = "Someone") -> String {
+        guard let contact else { return fallback }
+        return curtain ? Names.contact : contact.displayName
+    }
+
+    /// A list's name as it may show now: list names are the user's own
+    /// words and say who someone is to them, so they are masked too.
+    func name(_ list: OrbitList?, or fallback: String = "") -> String {
+        guard let list else { return fallback }
+        return curtain ? Names.list : list.name
+    }
+
+    /// A search box's words as they may show now: what was typed is masked
+    /// like any other name (PRIV-03), and kept; nothing is typed while
+    /// Orbit isn't in front.
+    func masked(_ typed: Binding<String>) -> Binding<String> {
+        Binding(
+            get: { self.curtain && !typed.wrappedValue.isEmpty ? Names.contact : typed.wrappedValue },
+            set: { if !self.curtain { typed.wrappedValue = $0 } }
+        )
+    }
+
+    /// The notice's words as they may show now.
+    var shownNotice: String? {
+        guard let notice else { return nil }
+        return curtain ? (noticeMasks[notice] ?? notice) : notice
+    }
+
+    /// Names for building a notice: once as they are, once masked.
+    struct Names {
+        static let contact = "Contact"
+        static let list = "List"
+        let masked: Bool
+        func callAsFunction(_ contact: Contact?, or fallback: String) -> String {
+            contact.map { masked ? Self.contact : $0.displayName } ?? fallback
+        }
+        func callAsFunction(_ list: OrbitList?, or fallback: String) -> String {
+            list.map { masked ? Self.list : $0.name } ?? fallback
+        }
+    }
+
+    /// Words with a name in them, remembered with their curtained twin so a
+    /// notice showing as Orbit leaves the front is masked too.
+    private func named(_ build: (Names) -> String) -> String {
+        let text = build(Names(masked: false))
+        if noticeMasks.count > 16 { noticeMasks = [:] }
+        noticeMasks[text] = build(Names(masked: true))
+        return text
     }
 
     // MARK: Reading
@@ -149,42 +214,42 @@ final class AppModel {
 
     @discardableResult
     func archive(listId: Int64) -> Bool {
-        let name = repository?.list(listId)?.name ?? "The list"
+        let list = repository?.list(listId)
         guard attempt("Couldn't archive that list. Try again.", { try $0.setArchived(listId, true) }) else { return false }
-        notice = "\(name) archived."
+        notice = named { "\($0(list, or: "The list")) archived." }
         return true
     }
 
     func restore(listId: Int64) {
-        let name = repository?.list(listId)?.name ?? "The list"
+        let list = repository?.list(listId)
         if attempt("Couldn't restore that list. Try again.", { try $0.setArchived(listId, false) }) {
-            notice = "\(name) restored."
+            notice = named { "\($0(list, or: "The list")) restored." }
         }
     }
 
     func remove(contactId: Int64, from listId: Int64) {
-        let who = repository?.contact(contactId)?.displayName ?? "They"
-        let list = repository?.list(listId)?.name ?? "the list"
+        let who = repository?.contact(contactId)
+        let list = repository?.list(listId)
         if attempt("Couldn't remove them. Try again.", { try $0.remove(contactId: contactId, fromList: listId) }) {
-            notice = "\(who) is off \(list)."
+            notice = named { "\($0(who, or: "They")) is off \($0(list, or: "the list"))." }
         }
     }
 
     // MARK: The card (CARD-02)
 
     func later(_ person: SequencedContact) {
-        let name = person.contact.displayName
+        let who = person.contact
         var done: OrbitRepository.Move?
-        if attempt("Couldn't move \(name) to later. Try again.", { done = try $0.later(contactId: person.contact.id, listId: person.membership.listId) }), let done {
-            offerUndo("\(name) moved to later.", done)
+        if attempt(named { "Couldn't move \($0(who, or: "them")) to later. Try again." }, { done = try $0.later(contactId: person.contact.id, listId: person.membership.listId) }), let done {
+            offerUndo(named { "\($0(who, or: "They")) moved to later." }, done)
         }
     }
 
     func sooner(_ person: SequencedContact) {
-        let name = person.contact.displayName
+        let who = person.contact
         var done: OrbitRepository.Move?
-        if attempt("Couldn't move \(name) sooner. Try again.", { done = try $0.sooner(contactId: person.contact.id, listId: person.membership.listId) }), let done {
-            offerUndo("\(name) moved sooner.", done)
+        if attempt(named { "Couldn't move \($0(who, or: "them")) sooner. Try again." }, { done = try $0.sooner(contactId: person.contact.id, listId: person.membership.listId) }), let done {
+            offerUndo(named { "\($0(who, or: "They")) moved sooner." }, done)
         }
     }
 
@@ -308,11 +373,11 @@ final class AppModel {
     func answer(_ answer: CallAnswer) {
         guard let pending = confirmingCall else { return }
         confirmingCall = nil
-        let name = repository?.contact(pending.contactId)?.displayName ?? "them"
+        let who = repository?.contact(pending.contactId)
         do {
             var event: CallEvent?
             try perform { event = try $0.resolvePendingCall(answer: answer, observation: callObserver.observation, policy: policy) }
-            notice = event?.source == .attempt ? "Attempt logged." : "Called \(name)."
+            notice = event?.source == .attempt ? "Attempt logged." : named { "Called \($0(who, or: "them"))." }
         } catch {
             notice = "Couldn't log that call. Try again."
             queuedCall = nil
@@ -365,10 +430,27 @@ final class AppModel {
             try widget.takeLaters { requests in
                 if try repository.applyWidgetLaters(requests) > 0 { revision += 1 }
             }
-            try widget.publish(repository.widgetTimeline())
+            let timeline = repository.widgetTimeline()
+            if try widget.publish(timeline) {
+                try widget.publishPhotos(widgetPhotos(timeline.contactIds))
+            }
         } catch {
             notice = "Couldn't update the widget. Try again."
         }
+    }
+
+    /// The address-book photos of the widget's people, by contact id
+    /// (WIDGET-11). Without contacts access there are none, and the widget
+    /// draws monograms.
+    private func widgetPhotos(_ contactIds: Set<Int64>) throws -> [Int64: Data] {
+        guard let repository else { return [:] }
+        var ids: [String: Int64] = [:]
+        for id in contactIds {
+            if let identifier = repository.contact(id)?.phoneContactIdentifier { ids[identifier] = id }
+        }
+        return Dictionary(uniqueKeysWithValues: try contacts.thumbnails(for: Array(ids.keys)).compactMap { identifier, data in
+            ids[identifier].map { ($0, data) }
+        })
     }
 
     /// A tap on the widget (WIDGET-08). orbit://list/{id} opens that list's

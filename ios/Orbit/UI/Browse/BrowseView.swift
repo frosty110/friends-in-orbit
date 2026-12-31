@@ -42,14 +42,15 @@ struct BrowseView: View {
                 }
             }
         }
-        .searchable(text: $query, prompt: "Search this list")
+        .searchable(text: model.masked($query), prompt: "Search this list")
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
-        .navigationTitle(model.list(listId)?.name ?? "")
+        .navigationTitle(model.name(model.list(listId)))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 private struct BrowseRow: View {
+    @Environment(AppModel.self) private var model
     let number: Int
     let person: SequencedContact
     let now: Date
@@ -61,9 +62,9 @@ private struct BrowseRow: View {
                 .foregroundStyle(OrbitTheme.Colors.foregroundSubtle)
                 .monospacedDigit()
                 .accessibilityHidden(true)
-            Avatar(name: person.contact.displayName, size: 40)
+            PersonAvatar(contact: person.contact, size: 40)
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
-                Text(person.contact.displayName)
+                Text(model.name(person.contact))
                     .font(OrbitTheme.Typography.body)
                     .foregroundStyle(OrbitTheme.Colors.foreground)
                 Text(person.isDue(at: now) ? "Up now" : DueWording.when(person.nextDueAt, now: now).capitalizedFirst)

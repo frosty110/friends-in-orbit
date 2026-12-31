@@ -1,15 +1,19 @@
 import OrbitCore
 import SwiftUI
+import UIKit
 
 /// The one avatar for a person, everywhere they appear: their initials on a
 /// colour picked from their name, always a circle (DESIGN.md's Avatar,
 /// WIDGET-11). Decorative: the name is always written beside it, so
 /// VoiceOver skips it. The letters are sized from the circle, not Dynamic
 /// Type, so they stay inside it at any text size (a monogram, not reading
-/// text). Address-book photos are not drawn yet.
+/// text). With a photo (the address book's, WIDGET-11) the photo fills the
+/// circle instead; the caller withholds it under the privacy curtain
+/// (PRIV-03) and when a widget's faces are off (WIDGET-15).
 struct Avatar: View {
     let name: String
     var size: CGFloat = 44
+    var photo: UIImage?
 
     /// Warm's five personality hues (Android's `warmTriples`: background,
     /// letters), the same in light and dark, as on Android.
@@ -22,8 +26,21 @@ struct Avatar: View {
     ]
 
     var body: some View {
+        if let photo {
+            Image(uiImage: photo)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            monogram
+        }
+    }
+
+    private var monogram: some View {
         let tone = Self.palette[AvatarFace.paletteIndex(name, count: Self.palette.count)]
-        Text(AvatarFace.initials(name))
+        return Text(AvatarFace.initials(name))
             // Android's INITIALS_SCALE: the monogram is 0.36 of the circle.
             .font(.system(size: size * 0.36, weight: .semibold))
             .foregroundStyle(tone.letters)

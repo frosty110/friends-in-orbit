@@ -1,4 +1,5 @@
 import AppIntents
+import UIKit
 import OrbitCore
 import SwiftUI
 import WidgetKit
@@ -28,6 +29,14 @@ enum WidgetFiles {
         WidgetTimeline.decoded(folder.flatMap { try? Data(contentsOf: $0.appendingPathComponent(WidgetSnapshot.fileName)) })
     }
 
+    /// A person's address-book photo, written by the app (WIDGET-11).
+    static func photo(_ contactId: Int64) -> UIImage? {
+        guard let url = folder?
+            .appendingPathComponent(WidgetSnapshot.photosFolderName, isDirectory: true)
+            .appendingPathComponent(WidgetSnapshot.photoFileName(contactId)) else { return nil }
+        return UIImage(contentsOfFile: url.path)
+    }
+
     static func readLaters() -> WidgetLaterQueue {
         WidgetLaterQueue.decoded(folder.flatMap { try? Data(contentsOf: $0.appendingPathComponent(WidgetLaterQueue.fileName)) })
     }
@@ -35,6 +44,18 @@ enum WidgetFiles {
     /// Adds a Later to the queue, coordinated with the app, which takes
     /// requests out of the same file when it applies them.
     static func appendLater(_ request: WidgetLaterQueue.Request) throws {
+        try changeLaters { queue in queue.add(request) }
+    }
+
+    /// Takes a pending Later back out (WIDGET-18).
+    static func removeLater(_ id: UUID) throws {
+        try changeLaters { queue in queue.remove(id) }
+    }
+
+    /// Reads, changes and writes the queue under one coordinated write, so
+    /// the app's `takeLaters` never interleaves. Writes only when `change`
+    /// says it changed something.
+    private static func changeLaters(_ change: (inout WidgetLaterQueue) -> Bool) throws {
         guard let folder else { throw CocoaError(.fileNoSuchFile) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(WidgetLaterQueue.fileName)
@@ -42,7 +63,8 @@ enum WidgetFiles {
         var writeError: Error?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &coordinationError) { url in
             var queue = WidgetLaterQueue.decoded(try? Data(contentsOf: url))
-            guard queue.add(request) else { return } // a double tap: already queued
+            // A double tap (already queued) or a second Undo: nothing to write.
+            guard change(&queue) else { return }
             do {
                 try queue.encoded().write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 var values = URLResourceValues()
@@ -133,6 +155,34 @@ struct LaterIntent: AppIntent {
     }
 }
 
+// MARK: Undo (WIDGET-18)
+
+/// Undo on the widget: takes the Later back out of the queue before Orbit
+/// applies it, so nothing was ever written and the person shows again at
+/// once. The button names its own request, so a tap on an old picture
+/// can't undo a newer Later, and a second tap finds nothing to do.
+struct UndoLaterIntent: AppIntent {
+    static var title: LocalizedStringResource = "Undo"
+    static var isDiscoverable = false
+
+    @Parameter(title: "Request")
+    var requestId: String
+
+    init() {}
+
+    init(requestId: UUID) {
+        self.requestId = requestId.uuidString
+    }
+
+    func perform() async throws -> some IntentResult {
+        if let id = UUID(uuidString: requestId) {
+            try WidgetFiles.removeLater(id)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
 // MARK: Timeline
 
 struct OrbitEntry: TimelineEntry {
@@ -141,6 +191,9 @@ struct OrbitEntry: TimelineEntry {
     let people: [WidgetPerson]?
     let followsList: Int64?
     let showNames: Bool
+    /// The Later this widget may still take back (WIDGET-18), for ten
+    /// seconds after the tap.
+    var undo: UUID?
 }
 
 struct Provider: AppIntentTimelineProvider {
@@ -171,9 +224,11 @@ struct Provider: AppIntentTimelineProvider {
         // after a day even while Orbit stays closed.
         // And, while one is pending, when a stepped-up person's due time
         // passes, since that can turn the order with no entry of the app's.
+        // And when an Undo button's ten seconds are up.
         let expiries = laters.expiries(after: now)
         let turns = expiries.last.map { timeline.turns(after: now, until: $0) } ?? []
-        let dates = [now] + Set(timeline.entries.map(\.date) + expiries + turns).filter { $0 > now }.sorted()
+        let undoEnds = laters.undoEnds(after: now)
+        let dates = [now] + Set(timeline.entries.map(\.date) + expiries + turns + undoEnds).filter { $0 > now }.sorted()
         let entries = dates.map { entry(at: $0, timeline: timeline, laters: laters, configuration: configuration) }
         return Timeline(entries: entries, policy: .never)
     }
@@ -184,7 +239,8 @@ struct Provider: AppIntentTimelineProvider {
             date: date,
             people: timeline.people(at: date, listId: listId, laters: laters),
             followsList: listId,
-            showNames: configuration.showNames
+            showNames: configuration.showNames,
+            undo: laters.undoable(at: date, listId: listId)?.id
         )
     }
 }
@@ -226,7 +282,7 @@ struct NextCallView: View {
                     // (WIDGET-17), and only Call dials (WIDGET-08), so the
                     // whole widget opens the list's cards, one tap from Call.
                     VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                        WidgetAvatar(name: lead.name, showNames: entry.showNames, size: 40)
+                        WidgetAvatar(person: lead, showNames: entry.showNames, size: 40)
                         Spacer(minLength: 0)
                         UpNextLabel()
                         PersonName(name: entry.name(lead), lines: 2)
@@ -235,11 +291,16 @@ struct NextCallView: View {
                     .widgetURL(WidgetLinks.list(lead.listId))
                 } else {
                     HStack(spacing: OrbitTheme.Spacing.s3) {
+                        // For ten seconds after a Later, Undo takes the
+                        // face's place, away from Later (WIDGET-18).
+                        if let undo = entry.undo { UndoButton(requestId: undo) }
                         // The face and the name are one link to the list's
                         // cards (WIDGET-08); only Call dials.
                         Link(destination: WidgetLinks.list(lead.listId)) {
                             HStack(spacing: OrbitTheme.Spacing.s3) {
-                                WidgetAvatar(name: lead.name, showNames: entry.showNames, size: 48)
+                                if entry.undo == nil {
+                                    WidgetAvatar(person: lead, showNames: entry.showNames, size: 48)
+                                }
                                 VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
                                     UpNextLabel()
                                     PersonName(name: entry.name(lead), lines: 2)
@@ -322,14 +383,25 @@ struct CallSuggestionsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        // Undo in the top end corner, away from Later (WIDGET-18).
+        .overlay(alignment: .topTrailing) {
+            if let undo = entry.undo {
+                UndoButton(requestId: undo).background(OrbitTheme.Colors.surface, in: Circle())
+            }
+        }
     }
 
     private func large(_ lead: WidgetPerson, _ others: [WidgetPerson]) -> some View {
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s3) {
             HStack(spacing: OrbitTheme.Spacing.s3) {
+                // The top end corner holds Call here, so Undo takes the
+                // face's place, still away from Later (WIDGET-18).
+                if let undo = entry.undo { UndoButton(requestId: undo) }
                 Link(destination: WidgetLinks.list(lead.listId)) {
                     HStack(spacing: OrbitTheme.Spacing.s3) {
-                        WidgetAvatar(name: lead.name, showNames: entry.showNames, size: 48)
+                        if entry.undo == nil {
+                            WidgetAvatar(person: lead, showNames: entry.showNames, size: 48)
+                        }
                         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
                             UpNextLabel()
                             PersonName(name: entry.name(lead), lines: 1)
@@ -352,7 +424,7 @@ struct CallSuggestionsView: View {
             Link(destination: WidgetLinks.list(person.listId)) {
                 HStack(spacing: OrbitTheme.Spacing.s2) {
                     if family == .systemLarge {
-                        WidgetAvatar(name: person.name, showNames: entry.showNames, size: 32)
+                        WidgetAvatar(person: person, showNames: entry.showNames, size: 32)
                     }
                     Text(entry.name(person))
                         .font(OrbitTheme.Typography.body)
@@ -372,13 +444,13 @@ struct CallSuggestionsView: View {
 /// names and faces are off (WIDGET-15). Its letters are as private as the
 /// name, so iOS hides them on a locked phone too.
 struct WidgetAvatar: View {
-    let name: String
+    let person: WidgetPerson
     let showNames: Bool
     let size: CGFloat
 
     var body: some View {
         if showNames {
-            Avatar(name: name, size: size).privacySensitive()
+            Avatar(name: person.name, size: size, photo: WidgetFiles.photo(person.contactId)).privacySensitive()
         } else {
             Circle().fill(OrbitTheme.Colors.surfaceAlt).frame(width: size, height: size).accessibilityHidden(true)
         }
@@ -428,6 +500,23 @@ struct LaterButton: View {
     }
 }
 
+/// Undo after a Later on this widget (WIDGET-18): a bare, muted arrow,
+/// spoken without naming anyone.
+struct UndoButton: View {
+    let requestId: UUID
+
+    var body: some View {
+        Button(intent: UndoLaterIntent(requestId: requestId)) {
+            Image(systemName: "arrow.uturn.backward")
+                .font(OrbitTheme.Typography.bodyWeight(.semibold))
+                .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
+                .frame(width: OrbitTheme.tapMinimum, height: OrbitTheme.tapMinimum)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Undo, and bring the last person back")
+    }
+}
+
 /// The lead's labelled Call, the widget's one accent element. It opens
 /// Orbit, which dials and remembers the call (CALL-08).
 struct CallLink: View {
@@ -454,10 +543,7 @@ struct AllQuiet: View {
 
     var body: some View {
         VStack(spacing: OrbitTheme.Spacing.s2) {
-            Image(systemName: "circle.dashed")
-                .font(OrbitTheme.Typography.title)
-                .foregroundStyle(OrbitTheme.Colors.foregroundSubtle)
-                .accessibilityHidden(true)
+            OrbitGlyph(size: 32)
             Text("All quiet for now.")
                 .font(OrbitTheme.Typography.body)
                 .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
@@ -474,9 +560,7 @@ struct AllQuiet: View {
 struct ChooseAList: View {
     var body: some View {
         VStack(spacing: OrbitTheme.Spacing.s2) {
-            Image(systemName: "circle.dashed")
-                .font(OrbitTheme.Typography.title)
-                .foregroundStyle(OrbitTheme.Colors.foregroundSubtle)
+            OrbitGlyph(size: 32)
             Text("Choose a list")
                 .font(OrbitTheme.Typography.body)
                 .foregroundStyle(OrbitTheme.Colors.foreground)

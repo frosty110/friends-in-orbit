@@ -16,7 +16,7 @@ struct CardView: View {
             deck(now: context.date)
         }
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
-        .navigationTitle(model.list(listId)?.name ?? "")
+        .navigationTitle(model.name(model.list(listId)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -76,7 +76,7 @@ struct CardView: View {
     }
 
     private func quiet(upNext: SequencedContact?, now: Date) -> some View {
-        let message = upNext.map { "\($0.contact.displayName) comes up \(DueWording.when($0.nextDueAt, now: now))." }
+        let message = upNext.map { "\(model.name($0.contact)) comes up \(DueWording.when($0.nextDueAt, now: now))." }
             ?? "No one needs a call right now."
         return MessageView(heading: "All quiet for now.", message: message)
     }
@@ -104,11 +104,11 @@ private struct PersonCard: View {
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s5) {
             Spacer(minLength: OrbitTheme.Spacing.s4)
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                Avatar(name: person.contact.displayName, size: 88)
+                PersonAvatar(contact: person.contact, size: 88)
                     .padding(.bottom, OrbitTheme.Spacing.s2)
                 // The face opens details and never dials (card-view README).
                 NavigationLink(value: Route.contact(person.contact.id)) {
-                    Text(person.contact.displayName)
+                    Text(model.name(person.contact))
                         .font(OrbitTheme.Typography.contactName)
                         .foregroundStyle(OrbitTheme.Colors.foreground)
                         .multilineTextAlignment(.leading)
@@ -134,7 +134,7 @@ private struct PersonCard: View {
 
             Spacer()
 
-            Button("Call \(person.contact.displayName)") { model.call(person.contact) }
+            Button("Call \(model.name(person.contact))") { model.call(person.contact) }
                 .buttonStyle(AccentButtonStyle())
             HStack(spacing: OrbitTheme.Spacing.s3) {
                 Button("Later") { fly(.later) }
