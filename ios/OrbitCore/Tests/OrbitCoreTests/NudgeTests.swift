@@ -21,7 +21,7 @@ final class NudgeTests: XCTestCase {
     }
 
     func testAFileSavedBeforeNudgesStillReads() throws {
-        let old = #"{"id":1,"name":"Family","sortOrder":0,"isArchived":false,"template":"keepInTouch"}"#
+        let old = #"{"id":1,"name":"Family","sortOrder":0,"isArchived":false,"template":"KEEP_IN_TOUCH"}"#
         let list = try JSONDecoder().decode(OrbitList.self, from: Data(old.utf8))
         XCTAssertTrue(list.sendsNudges)
         XCTAssertEqual(list.nudgeSchedule, .default)
