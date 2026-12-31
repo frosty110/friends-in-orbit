@@ -76,6 +76,10 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            // SET-19: only dev builds have the Update button, and only they
+            // hold the internet and install permissions it needs
+            // (src/debug/AndroidManifest.xml).
+            buildConfigField("boolean", "SELF_UPDATE", "true")
             // Instrumented-test (androidTest) coverage instrumentation is opt-in:
             // the emulator CI job passes -PinstrumentedCoverage so Kover folds
             // connectedDebugAndroidTest results into the debug report. Off by
@@ -83,6 +87,7 @@ android {
             enableAndroidTestCoverage = project.hasProperty("instrumentedCoverage")
         }
         release {
+            buildConfigField("boolean", "SELF_UPDATE", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

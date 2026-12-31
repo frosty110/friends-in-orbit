@@ -72,6 +72,8 @@ class VoiceAuditTest {
         "time_day_named", "time_day_named_year", "time_duration_hours_minutes",
         // A bare number beside a filter chip's label ("Recently called · 12").
         "picker_filter_applied",
+        // A build's number, and megabytes, whose unit does not inflect.
+        "settings_update_.*",
     ).map { Regex(it) }
 
     private val contactWord = Regex("(?<!\\p{L})contacts?(?!\\p{L})", RegexOption.IGNORE_CASE)
