@@ -29,6 +29,7 @@ final class AppModel {
     private var refreshingContacts = false
     private let nudges = NudgeScheduler()
     private var replanning: Task<Void, Never>?
+    private let widget = WidgetPublisher()
     /// The navigation stack's screens past Home. One owner (Code 7): views
     /// push through NavigationLink values, a tapped nudge replaces it.
     var path: [Route] = []
@@ -237,6 +238,9 @@ final class AppModel {
         checkPendingCall()
         // Permission can change in Settings while Orbit is away.
         replanNudges()
+        // Time moved on (a pause ended, someone new came due): the widget's
+        // lead can change with no write to announce it.
+        publishWidget()
     }
 
     /// Asks about a pending call, logs it or drops it, as the policy says.
@@ -303,6 +307,39 @@ final class AppModel {
         try change(repository)
         revision += 1
         replanNudges()
+        publishWidget()
+    }
+
+    // MARK: The widget (WIDGET-05, WIDGET-06)
+
+    /// Writes what the widget shows now. A failed write says so (Code 3).
+    func publishWidget() {
+        guard let repository else { return }
+        do {
+            try widget.publish(repository.widgetTimeline())
+        } catch {
+            notice = "Couldn't update the widget. Try again."
+        }
+    }
+
+    /// A tap on the widget (WIDGET-08). orbit://list/{id} opens that list's
+    /// cards; orbit://call/{contactId}?list={id} opens them and starts the
+    /// call through Orbit, so it is remembered and asked about on return like
+    /// any other (CALL-08), which a bare tel: link from the widget would skip.
+    func open(_ url: URL) {
+        guard url.scheme == "orbit", let host = url.host else { return }
+        let id = Int64(url.lastPathComponent)
+        switch host {
+        case "list":
+            if let id { openList(id) }
+        case "call":
+            let listId = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "list" }?.value.flatMap { Int64($0) }
+            if let listId { openList(listId) }
+            if let id, let contact = repository?.contact(id) { call(contact) }
+        default:
+            break
+        }
     }
 
     // MARK: Nudges (NOTIF-10 to NOTIF-13)

@@ -29,6 +29,23 @@ targets:
       - path: Orbit
     dependencies:
       - package: OrbitCore
+      - target: OrbitWidget
+    # XcodeGen writes Support/*.plist and *.entitlements on generate; they
+    # are not committed. Xcode merges the INFOPLIST_KEY_ settings below into
+    # this file.
+    info:
+      path: Support/Orbit-Info.plist
+      properties:
+        # orbit://list/{id} and orbit://call/{contactId}?list={id}, the
+        # widget's taps (WIDGET-08).
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.frosty110.orbit
+            CFBundleURLSchemes: [orbit]
+    # The App Group is the widget's one door to the app's data (WIDGET-03).
+    entitlements:
+      path: Support/Orbit.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.frosty110.orbit]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.frosty110.orbit
@@ -41,6 +58,31 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSContactsUsageDescription: "Orbit reads your contacts on this phone so you can add people to your lists. Nothing leaves your phone."
         ENABLE_PREVIEWS: YES
+  OrbitWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: OrbitWidget
+      # The widget draws with the app's tokens (Design 1).
+      - path: Orbit/UI/Theme/OrbitTheme.swift
+    dependencies:
+      - package: OrbitCore
+    info:
+      path: Support/OrbitWidget-Info.plist
+      properties:
+        CFBundleDisplayName: Orbit
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Support/OrbitWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.frosty110.orbit]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.frosty110.orbit.widget
+        PRODUCT_NAME: OrbitWidget
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Orbit:
     build:

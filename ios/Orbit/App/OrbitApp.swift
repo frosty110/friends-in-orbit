@@ -14,6 +14,7 @@ struct OrbitApp: App {
             RootView()
                 .environment(model)
                 .onAppear { appDelegate.model = model }
+                .onOpenURL { model.open($0) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.didBecomeActive() }
                 }
