@@ -27,6 +27,13 @@ final class AppModel {
     private let callObserver = CallObserver()
     private let policy: CallLoggingPolicy = ConfirmOnReturnPolicy()
     private var refreshingContacts = false
+    private let nudges = NudgeScheduler()
+    private var replanning: Task<Void, Never>?
+    /// The navigation stack's screens past Home. One owner (Code 7): views
+    /// push through NavigationLink values, a tapped nudge replaces it.
+    var path: [Route] = []
+    /// Whether iOS lets Orbit nudge, for List settings to say so.
+    private(set) var nudgePermission: NudgeScheduler.Permission = .notAsked
     /// Someone the person tapped Call for while an earlier call still waited.
     private var queuedCall: Contact?
 
@@ -109,6 +116,7 @@ final class AppModel {
             try perform { repo in
                 created = try repo.createList(name: name, template: template, contactIds: contactIds)
             }
+            askForNudgesIfNeeded()
             return created
         } catch OrbitError.emptyListName {
             notice = "Give the list a name."
@@ -227,6 +235,8 @@ final class AppModel {
             }
         }
         checkPendingCall()
+        // Permission can change in Settings while Orbit is away.
+        replanNudges()
     }
 
     /// Asks about a pending call, logs it or drops it, as the policy says.
@@ -292,6 +302,56 @@ final class AppModel {
         guard let repository else { throw OrbitError.listMissing }
         try change(repository)
         revision += 1
+        replanNudges()
+    }
+
+    // MARK: Nudges (NOTIF-10 to NOTIF-13)
+
+    /// Hands iOS the nudges the lists ask for now. A failure says so (Code 3).
+    ///
+    /// Replacements run one at a time, each after the one before, and each
+    /// reads the plan when it starts, not when it was asked for. A replace
+    /// suspends between removing and adding, so two running at once could
+    /// interleave and leave a paused list's nudges, or old and new times,
+    /// waiting with iOS. In a chain the last one applies the latest plan.
+    func replanNudges() {
+        guard repository != nil else { return }
+        let previous = replanning
+        replanning = Task {
+            await previous?.value
+            guard let requests = repository?.nudgeRequests else { return }
+            nudgePermission = await nudges.permission()
+            do {
+                try await nudges.replace(with: requests)
+            } catch {
+                notice = "Couldn't set up your nudges. Try again."
+            }
+        }
+    }
+
+    /// Asks iOS for permission the first time a list could nudge, as Android
+    /// asks before its first schedule (NOTIF-01).
+    func askForNudgesIfNeeded() {
+        Task {
+            if await nudges.permission() == .notAsked { await nudges.requestPermission() }
+            replanNudges()
+        }
+    }
+
+    func setSendsNudges(listId: Int64, _ on: Bool) {
+        if attempt("Couldn't save your change. Try again.", { try $0.setSendsNudges(listId, on) }), on {
+            askForNudgesIfNeeded()
+        }
+    }
+
+    func setNudgeSchedule(listId: Int64, _ schedule: NudgeSchedule) {
+        attempt("Couldn't save your change. Try again.") { try $0.setNudgeSchedule(listId, schedule) }
+    }
+
+    /// A tapped nudge opens its list's cards.
+    func openList(_ listId: Int64) {
+        guard repository?.list(listId) != nil else { return }
+        path = [.list(listId)]
     }
 
     /// Runs a change; on failure shows `failure` (when it isn't empty) and returns false.

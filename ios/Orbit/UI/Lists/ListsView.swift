@@ -1,5 +1,6 @@
 import OrbitCore
 import SwiftUI
+import UIKit
 
 /// Lists: every list, a way to make one, and the archived ones to restore
 /// (orbit-lists README, LIST-02, LIST-24).
@@ -104,6 +105,9 @@ struct ListSettingsView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
+            if let list = model.list(listId) {
+                NudgeSection(list: list)
+            }
             Section {
                 NavigationLink(value: Route.browse(listId)) {
                     Text("People on this list").font(OrbitTheme.Typography.body)
@@ -143,5 +147,110 @@ struct ListSettingsView: View {
             return
         }
         model.rename(listId: listId, to: name)
+    }
+}
+
+/// "When to nudge" (LIST-25, NOTIF-10): Send nudges, the days, and the
+/// times. Selected days use ink, never the accent (LIST-21).
+private struct NudgeSection: View {
+    @Environment(AppModel.self) private var model
+    let list: OrbitList
+    @State private var newTime = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: Date()) ?? Date()
+
+    var body: some View {
+        let schedule = list.nudgeSchedule
+        Section {
+            Toggle("Send nudges", isOn: Binding(
+                get: { list.sendsNudges },
+                set: { model.setSendsNudges(listId: list.id, $0) }
+            ))
+            .font(OrbitTheme.Typography.body)
+            .tint(OrbitTheme.Colors.foreground)
+            .frame(minHeight: OrbitTheme.tapMinimum)
+
+            if list.sendsNudges {
+                if model.nudgePermission == .denied {
+                    Button("Notifications are off for Orbit. Open phone settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .font(OrbitTheme.Typography.body)
+                    .frame(minHeight: OrbitTheme.tapMinimum)
+                }
+                DayRow(selected: schedule.days) { days in
+                    model.setNudgeSchedule(listId: list.id, NudgeSchedule(days: days, times: schedule.times))
+                }
+                ForEach(schedule.times, id: \.self) { time in
+                    Text(Self.clock(time))
+                        .font(OrbitTheme.Typography.body)
+                        .frame(minHeight: OrbitTheme.tapMinimum)
+                        .swipeActions {
+                            Button("Remove", role: .destructive) {
+                                model.setNudgeSchedule(listId: list.id, NudgeSchedule(days: schedule.days, times: schedule.times.filter { $0 != time }))
+                            }
+                            .tint(OrbitTheme.Colors.danger)
+                        }
+                }
+                HStack {
+                    DatePicker("New time", selection: $newTime, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                    Spacer()
+                    Button("Add time") {
+                        let parts = Calendar.current.dateComponents([.hour, .minute], from: newTime)
+                        guard let time = NudgeSchedule.Time(hour: parts.hour ?? 0, minute: parts.minute ?? 0),
+                              !schedule.times.contains(time) else { return }
+                        model.setNudgeSchedule(listId: list.id, NudgeSchedule(days: schedule.days, times: (schedule.times + [time]).sorted()))
+                    }
+                    .frame(minHeight: OrbitTheme.tapMinimum)
+                }
+            }
+        } header: {
+            Text("When to nudge")
+        } footer: {
+            Text(footer(schedule))
+        }
+    }
+
+    private func footer(_ schedule: NudgeSchedule) -> String {
+        guard list.sendsNudges else { return "Nudges are paused for this list." }
+        if schedule.days.isEmpty || schedule.times.isEmpty { return "Pick a day and a time, or this list won't nudge." }
+        return "A nudge says someone is ready when you are. It never names them on the lock screen."
+    }
+
+    static func clock(_ time: NudgeSchedule.Time) -> String {
+        let date = Calendar.current.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: Date()) ?? Date()
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+/// Seven day buttons, Monday first, each a 48pt target.
+private struct DayRow: View {
+    let selected: Set<NudgeSchedule.Day>
+    let change: (Set<NudgeSchedule.Day>) -> Void
+
+    private static let letters: [NudgeSchedule.Day: (short: String, full: String)] = [
+        .MONDAY: ("M", "Monday"), .TUESDAY: ("T", "Tuesday"), .WEDNESDAY: ("W", "Wednesday"),
+        .THURSDAY: ("T", "Thursday"), .FRIDAY: ("F", "Friday"), .SATURDAY: ("S", "Saturday"), .SUNDAY: ("S", "Sunday"),
+    ]
+
+    var body: some View {
+        HStack(spacing: OrbitTheme.Spacing.s1) {
+            ForEach(NudgeSchedule.Day.allCases, id: \.self) { day in
+                let on = selected.contains(day)
+                Button {
+                    var days = selected
+                    if on { days.remove(day) } else { days.insert(day) }
+                    change(days)
+                } label: {
+                    Text(Self.letters[day]?.short ?? "")
+                        .font(OrbitTheme.Typography.label)
+                        .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum)
+                        .foregroundStyle(on ? OrbitTheme.Colors.background : OrbitTheme.Colors.foreground)
+                        .background(on ? OrbitTheme.Colors.foreground : OrbitTheme.Colors.surfaceAlt, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Self.letters[day]?.full ?? "")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }

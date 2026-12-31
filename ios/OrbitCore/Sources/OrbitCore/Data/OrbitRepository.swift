@@ -171,6 +171,29 @@ public final class OrbitRepository {
         }
     }
 
+    /// "When to nudge" (NOTIF-10, LIST-25). A schedule with no days or no
+    /// times is stored as is: the list then sends nothing, which the editor
+    /// says.
+    public func setNudgeSchedule(_ listId: Int64, _ schedule: NudgeSchedule) throws {
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].nudgeScheduleJSON = schedule.encodedJSON()
+        }
+    }
+
+    /// "Send nudges" on or off.
+    public func setSendsNudges(_ listId: Int64, _ on: Bool) throws {
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].nudgesPaused = on ? nil : true
+        }
+    }
+
+    /// The nudges that should be waiting with the system now.
+    public var nudgeRequests: [NudgeRequest] {
+        NudgePlan.requests(lists: data.lists, memberCount: memberCount(listId:))
+    }
+
     /// Adds people to a list. Someone already on it stays where they are.
     public func add(contactIds: [Int64], toList listId: Int64) throws {
         let now = clock.now()
