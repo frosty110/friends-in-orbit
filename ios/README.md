@@ -1,6 +1,6 @@
 # Orbit for iPhone
 
-**Status:** in progress, step 4 of the plan below.
+**Status:** in progress, step 5 of the plan below.
 **Last reviewed:** 2026-12-30
 
 Native SwiftUI, iOS 17 and later, iPhone only. It reads the same product
@@ -85,14 +85,17 @@ checker in the same commit.
    and its saved file, the address-book read and merge, the card's ordering
    (a port of `SurfaceOrder`) and its moves (Later, Sooner, a logged call
    rescheduling every list), with tests.
-3. **Done in this step:** Card View and the Call button: one person at a
+3. **Done (PR 31):** Card View and the Call button: one person at a
    time, Later and Sooner, Log a connection, and the confirm-on-return prompt
    from CALL-10 ("Did you reach X?"), with CallKit telling the app whether the
    call connected. Not yet: the swipe, undo, the curtain.
-4. **Done in this step:** Home for real: first run (contacts, then a first
+4. **Done (PR 31):** Home for real: first run (contacts, then a first
    list), one card per list with its next person, and the week row (HOME-15).
    Not yet: the Week screen, so the rows don't open anything.
-5. Browse, Contact detail, Call history, Lists and Settings.
+5. **Done in this step:** Browse (one list in order, with search),
+   Contact detail, Call history, Lists (rename, How often, archive and
+   restore) and Settings (contacts access, About). Each spec's iOS line
+   says what is not ported yet.
 6. Notifications and widgets.
 
 Each step updates this list and the feature specs it touches.

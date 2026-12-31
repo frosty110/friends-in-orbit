@@ -96,6 +96,22 @@ public final class OrbitRepository {
         data.callEvents.filter { $0.contactId == contactId }.sorted { $0.occurredAt > $1.occurredAt }
     }
 
+    /// Every call, newest first (the call log).
+    public var allCalls: [CallEvent] {
+        data.callEvents.sorted { ($0.occurredAt, $0.id) > ($1.occurredAt, $1.id) }
+    }
+
+    /// The lists a person is on, leaving archived lists out (LIST-24).
+    public func lists(containing contactId: Int64) -> [OrbitList] {
+        let ids = Set(data.memberships.filter { $0.contactId == contactId }.map(\.listId))
+        return lists.filter { ids.contains($0.id) }
+    }
+
+    /// Lists that were archived, newest first, for Restore (LIST-02).
+    public var archivedLists: [OrbitList] {
+        data.lists.filter(\.isArchived).sorted { $0.id > $1.id }
+    }
+
     // MARK: Lists
 
     @discardableResult
@@ -124,6 +140,34 @@ public final class OrbitRepository {
             let params = RuleParams.keepInTouchEvery(hours, from: current)
             d.lists[i].template = .keepInTouch
             d.lists[i].paramsOverrideJSON = try RuleParams.keepInTouch(params).encodedJSON()
+        }
+    }
+
+    /// How often the list brings someone up, in hours (LIST-30), or nil when
+    /// its params can't be read.
+    public func everyHours(listId: Int64) -> Int? {
+        guard let list = list(listId) else { return nil }
+        return (try? Schedule.params(for: Contact.placeholder, on: list))?.baseIntervalHours
+    }
+
+    /// LIST-26: a blank name keeps the old one; an unchanged one writes nothing.
+    public func renameList(_ listId: Int64, to name: String) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw OrbitError.emptyListName }
+        guard let current = list(listId) else { throw OrbitError.listMissing }
+        guard current.name != trimmed else { return }
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].name = trimmed
+        }
+    }
+
+    /// LIST-02 and LIST-24: archive or restore. Memberships are kept, so a
+    /// restored list comes back whole.
+    public func setArchived(_ listId: Int64, _ archived: Bool) throws {
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].isArchived = archived
         }
     }
 

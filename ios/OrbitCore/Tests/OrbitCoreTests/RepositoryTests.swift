@@ -50,6 +50,35 @@ final class RepositoryTests: XCTestCase {
         XCTAssertTrue(head.isDue(at: later))
     }
 
+    func testRenameKeepsTheOldNameWhenBlankAndWritesNothingWhenUnchanged() throws {
+        let list = try repo.createList(name: "Family")
+        XCTAssertThrowsError(try repo.renameList(list.id, to: "  ")) { XCTAssertEqual($0 as? OrbitError, .emptyListName) }
+        store.failNextSave = true
+        XCTAssertNoThrow(try repo.renameList(list.id, to: " Family "))
+        store.failNextSave = false
+        try repo.renameList(list.id, to: "Kin")
+        XCTAssertEqual(repo.list(list.id)?.name, "Kin")
+    }
+
+    func testAnArchivedListIsOutOfYourOrbitAndRestoresWhole() throws {
+        let ids = try seed(["Ana"])
+        let list = try repo.createList(name: "Family", contactIds: ids)
+        try repo.setArchived(list.id, true)
+        XCTAssertTrue(repo.lists.isEmpty)
+        XCTAssertTrue(repo.lists(containing: ids[0]).isEmpty)
+        XCTAssertEqual(repo.archivedLists.map(\.id), [list.id])
+        try repo.setArchived(list.id, false)
+        XCTAssertEqual(repo.lists(containing: ids[0]).map(\.id), [list.id])
+        XCTAssertEqual(repo.memberCount(listId: list.id), 1)
+    }
+
+    func testAllCallsAreNewestFirst() throws {
+        let id = try seed(["Ana"])[0]
+        _ = try repo.logManualCall(contactId: id, at: T0.addingTimeInterval(-hours(5)))
+        _ = try repo.logManualCall(contactId: id, at: T0)
+        XCTAssertEqual(repo.allCalls.map(\.occurredAt), [T0, T0.addingTimeInterval(-hours(5))])
+    }
+
     func testCreatingAListNeedsAName() {
         XCTAssertThrowsError(try repo.createList(name: "   ")) { XCTAssertEqual($0 as? OrbitError, .emptyListName) }
         XCTAssertTrue(repo.lists.isEmpty)

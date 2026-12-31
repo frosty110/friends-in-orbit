@@ -67,6 +67,15 @@ final class AppModel {
     }
 
     func lastSpokeAt(contactId: Int64) -> Date? { _ = revision; return repository?.lastSpokeAt(contactId: contactId) }
+    var allCalls: [CallEvent] { _ = revision; return repository?.allCalls ?? [] }
+    var archivedLists: [OrbitList] { _ = revision; return repository?.archivedLists ?? [] }
+    func calls(contactId: Int64) -> [CallEvent] { _ = revision; return repository?.calls(contactId: contactId) ?? [] }
+    func lists(containing contactId: Int64) -> [OrbitList] { _ = revision; return repository?.lists(containing: contactId) ?? [] }
+    /// The params a list runs on, for its "How often" (LIST-30).
+    func everyHours(listId: Int64) -> Int? {
+        _ = revision
+        return repository?.everyHours(listId: listId)
+    }
     func memberCount(listId: Int64) -> Int { _ = revision; return repository?.memberCount(listId: listId) ?? 0 }
     func contact(_ id: Int64) -> Contact? { _ = revision; return repository?.contact(id) }
     func list(_ id: Int64) -> OrbitList? { _ = revision; return repository?.list(id) }
@@ -112,6 +121,40 @@ final class AppModel {
     @discardableResult
     func add(contactIds: [Int64], to listId: Int64) -> Bool {
         attempt("Couldn't add them. Try again.") { try $0.add(contactIds: contactIds, toList: listId) }
+    }
+
+    /// LIST-26. Returns whether it saved, so the field can stay open on failure.
+    @discardableResult
+    func rename(listId: Int64, to name: String) -> Bool {
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        return attempt("Couldn't save your change. Try again.") { try $0.renameList(listId, to: name) }
+    }
+
+    func setHowOften(listId: Int64, hours: Int) {
+        attempt("Couldn't save your change. Try again.") { try $0.setHowOften(listId: listId, hours: hours) }
+    }
+
+    @discardableResult
+    func archive(listId: Int64) -> Bool {
+        let name = repository?.list(listId)?.name ?? "The list"
+        guard attempt("Couldn't archive that list. Try again.", { try $0.setArchived(listId, true) }) else { return false }
+        notice = "\(name) archived."
+        return true
+    }
+
+    func restore(listId: Int64) {
+        let name = repository?.list(listId)?.name ?? "The list"
+        if attempt("Couldn't restore that list. Try again.", { try $0.setArchived(listId, false) }) {
+            notice = "\(name) restored."
+        }
+    }
+
+    func remove(contactId: Int64, from listId: Int64) {
+        let who = repository?.contact(contactId)?.displayName ?? "They"
+        let list = repository?.list(listId)?.name ?? "the list"
+        if attempt("Couldn't remove them. Try again.", { try $0.remove(contactId: contactId, fromList: listId) }) {
+            notice = "\(who) is off \(list)."
+        }
     }
 
     // MARK: The card (CARD-02)

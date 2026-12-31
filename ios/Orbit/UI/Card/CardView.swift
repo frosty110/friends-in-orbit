@@ -20,7 +20,13 @@ struct CardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add people") { addingPeople = true }
+                Menu {
+                    Button("Add people") { addingPeople = true }
+                    NavigationLink("Browse people", value: Route.browse(listId))
+                    NavigationLink("List settings", value: Route.listSettings(listId))
+                } label: {
+                    Label("List", systemImage: "ellipsis.circle")
+                }
             }
         }
         .sheet(isPresented: $addingPeople) {
@@ -35,7 +41,16 @@ struct CardView: View {
     private func deck(now: Date) -> some View {
         let sequence = model.sequence(listId: listId, at: now)
         Group {
-            if model.memberCount(listId: listId) == 0 {
+            if model.list(listId)?.isArchived == true {
+                // Archived from this deck's settings: it is out of your orbit
+                // (LIST-24), so it surfaces no one until restored.
+                MessageView(
+                    heading: "This list is archived.",
+                    message: "It brings no one up while it's archived. Everyone is still on it.",
+                    actionTitle: "Restore list",
+                    action: { model.restore(listId: listId) }
+                )
+            } else if model.memberCount(listId: listId) == 0 {
                 emptyList
             } else if let head = sequence.first {
                 if head.isDue(at: now) {
@@ -74,10 +89,16 @@ private struct PersonCard: View {
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s5) {
             Spacer(minLength: OrbitTheme.Spacing.s4)
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                Text(person.contact.displayName)
-                    .font(OrbitTheme.Typography.contactName)
-                    .foregroundStyle(OrbitTheme.Colors.foreground)
-                    .accessibilityAddTraits(.isHeader)
+                // The face opens details and never dials (card-view README).
+                NavigationLink(value: Route.contact(person.contact.id)) {
+                    Text(person.contact.displayName)
+                        .font(OrbitTheme.Typography.contactName)
+                        .foregroundStyle(OrbitTheme.Colors.foreground)
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint("Opens details")
                 Text(lastLine)
                     .font(OrbitTheme.Typography.body)
                     .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
