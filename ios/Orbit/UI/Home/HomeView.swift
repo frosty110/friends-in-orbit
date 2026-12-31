@@ -45,7 +45,8 @@ private struct ListCard: View {
     let list: OrbitList
 
     var body: some View {
-        let sequence = model.sequence(listId: list.id)
+        let now = Date()
+        let sequence = model.sequence(listId: list.id, at: now)
         let next = sequence.first
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
             HStack {
@@ -58,7 +59,7 @@ private struct ListCard: View {
                     .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
             }
             if let next {
-                Text(nextLine(next))
+                Text(nextLine(next, now: now))
                     .font(OrbitTheme.Typography.body)
                     .foregroundStyle(OrbitTheme.Colors.foregroundSoft)
             } else {
@@ -76,8 +77,7 @@ private struct ListCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func nextLine(_ next: SequencedContact) -> String {
-        let now = Date()
+    private func nextLine(_ next: SequencedContact, now: Date) -> String {
         if next.isDue(at: now) { return "Next: \(next.contact.displayName)" }
         return "\(next.contact.displayName) comes up \(DueWording.when(next.nextDueAt, now: now))."
     }

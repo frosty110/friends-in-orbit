@@ -51,9 +51,9 @@ final class AppModel {
     var hasContacts: Bool { _ = revision; return !(repository?.data.contacts.isEmpty ?? true) }
     var addableContacts: [Contact] { _ = revision; return repository?.addableContacts ?? [] }
 
-    func sequence(listId: Int64) -> [SequencedContact] {
+    func sequence(listId: Int64, at now: Date) -> [SequencedContact] {
         _ = revision
-        return repository?.sequence(listId: listId) ?? []
+        return repository?.sequence(listId: listId, at: now) ?? []
     }
 
     /// The list's week row (HOME-15): the seven days ending today, with the

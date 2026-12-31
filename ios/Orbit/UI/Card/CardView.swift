@@ -33,7 +33,7 @@ struct CardView: View {
 
     @ViewBuilder
     private func deck(now: Date) -> some View {
-        let sequence = model.sequence(listId: listId)
+        let sequence = model.sequence(listId: listId, at: now)
         Group {
             if model.memberCount(listId: listId) == 0 {
                 emptyList

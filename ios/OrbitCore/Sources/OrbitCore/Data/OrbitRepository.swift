@@ -68,7 +68,10 @@ public final class OrbitRepository {
     }
 
     /// The list's people in the order the card brings them up.
-    public func sequence(listId: Int64) -> [SequencedContact] {
+    /// The list in surfacing order. Pass the `now` the caller will check
+    /// isDue against: a cold-start person is due at exactly the clock read
+    /// here, so a later clock read elsewhere would always call them not due.
+    public func sequence(listId: Int64, at now: Date? = nil) -> [SequencedContact] {
         guard let list = list(listId) else { return [] }
         let contactsById = Dictionary(uniqueKeysWithValues: data.contacts.map { ($0.id, $0) })
         return SurfaceOrder.sequence(
@@ -76,7 +79,7 @@ public final class OrbitRepository {
             memberships: memberships(listId: listId),
             contactsById: contactsById,
             latestCallByContact: latestCalls(),
-            now: clock.now()
+            now: now ?? clock.now()
         )
     }
 
