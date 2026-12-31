@@ -18,16 +18,20 @@ off-cycle build by hand from GitHub → Actions → "Release APK" → Run workfl
 
 ### Staying up to date
 
-Every dev build is signed with the same key, so each one installs over the last and keeps your lists and notes. Orbit has no update check of its own (it has no internet access at all), so let an updater watch the Releases page:
+In Orbit, open **Settings** and tap **Update Orbit**. It finds the newest dev build on the Releases page, downloads it (about 80 MB) and installs it over the one you have, keeping your lists and notes. The first time, your phone asks you to let Orbit install apps. Nothing is contacted until you tap (SET-19 in [`features/settings`](features/settings/README.md)).
+
+This works between builds signed with the same key, which is every dev build while the signing secret below is set. Only dev builds have the button and the internet access it needs; the store build has neither.
+
+To be told about new builds instead of looking, let an updater watch the Releases page:
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium), a free, open-source app that installs and updates apps from their GitHub releases.
 2. In Obtainium, tap **Add app** and enter `https://github.com/frosty110/friends-in-orbit`.
 3. Turn on **Include prereleases**: dev builds are marked as prereleases so they never pose as a store release.
 4. Tap **Add**. Obtainium installs the newest dev build and offers each new one as an update.
 
-Each release's notes end with its signing certificate's SHA-256. Builds with the same fingerprint update each other; the shared key's fingerprint starts `f987f59f`.
+Each release's notes end with its signing certificate's SHA-256. Builds with the same fingerprint update each other.
 
-**Switching from a build made before 2026-10-07:** those were each signed with a different throwaway key, so the first shared-key build cannot install over them. Once: Settings → Export your data, uninstall Orbit, install the new build, then Settings → Import backup.
+**Switching from a build signed with a throwaway key** (its release notes say so): the first shared-key build cannot install over it. Once: Settings → Export your data, uninstall Orbit, install the new build, then Settings → Import backup.
 
 **For maintainers:** the key lives in the `ORBIT_DEV_KEYSTORE_BASE64` repository secret (Settings → Secrets and variables → Actions), the base64 of a keystore that uses the standard debug credentials. Keep a copy of the keystore file somewhere safe: a new key means one more uninstall for everyone. If the secret is missing, builds still publish, signed with a throwaway key, and both the workflow run and the release notes say so. To make a new key:
 
@@ -35,7 +39,7 @@ Each release's notes end with its signing certificate's SHA-256. Builds with the
 keytool -genkeypair -keystore orbit-dev.keystore -storetype PKCS12 \
   -alias androiddebugkey -storepass android -keypass android \
   -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Orbit dev builds, O=Orbit"
-base64 -w0 orbit-dev.keystore   # paste the output into the secret
+base64 < orbit-dev.keystore | gh secret set ORBIT_DEV_KEYSTORE_BASE64 --repo frosty110/friends-in-orbit
 ```
 
 ## What it does

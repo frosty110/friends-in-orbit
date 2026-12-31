@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dev builds only (SET-19): what the Update button in Settings needs. The
+     store build has none of these, so it still cannot reach the internet at
+     all, and Play does not allow an app from its store to update itself.
+     BuildConfig.SELF_UPDATE hides the button wherever these are missing. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets Android install Orbit's own update without asking each time. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+</manifest>

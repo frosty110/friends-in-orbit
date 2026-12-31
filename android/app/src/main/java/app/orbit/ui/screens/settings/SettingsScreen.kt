@@ -59,8 +59,12 @@ import app.orbit.ui.screens.settings.export.ImportPassphraseSheet
 import app.orbit.ui.screens.settings.export.ImportSnackbar
 import app.orbit.ui.screens.settings.export.ImportUiState
 import app.orbit.ui.screens.settings.export.ImportViewModel
+import app.orbit.ui.screens.settings.update.UpdateActions
+import app.orbit.ui.screens.settings.update.UpdateCard
+import app.orbit.ui.screens.settings.update.UpdateViewModel
 import app.orbit.ui.theme.OrbitTheme
 import app.orbit.ui.util.asString
+import app.orbit.update.UpdateState
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -85,6 +89,7 @@ import kotlinx.coroutines.launch
  *   5. **About**: [AboutSection] (version, the privacy promise, feedback
  *      mailto, links, licenses dialog).
  * A permission that needs the user shows as one notice at the top of the index.
+ * Builds from GitHub also carry [UpdateCard] under it, "Update Orbit" (SET-19).
  *
  * Removed in this rewrite: the disabled global-digest `ToggleRow`, the
  * standalone notifications-section block, the biometric / minimal-mode toggles
@@ -106,11 +111,13 @@ fun SettingsScreen(
     onOpenCallHistory: () -> Unit = {},
     vm: SettingsViewModel = hiltViewModel(),
     exportVm: ExportViewModel = hiltViewModel(),
-    importVm: ImportViewModel = hiltViewModel()
+    importVm: ImportViewModel = hiltViewModel(),
+    updateVm: UpdateViewModel = hiltViewModel()
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val exportState by exportVm.uiState.collectAsStateWithLifecycle()
     val importState by importVm.uiState.collectAsStateWithLifecycle()
+    val updateState by updateVm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -309,6 +316,7 @@ fun SettingsScreen(
                     contactsRationale = contactsRationale,
                     notifsRationale = notifsRationale
                 )
+                updateVm.onResumed()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -348,6 +356,24 @@ fun SettingsScreen(
         context.startActivity(intent)
     }
 
+    // SET-19: "Install unknown apps", on Orbit's own switch.
+    val openInstallSettings: () -> Unit = {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        )
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+    val openReleases: () -> Unit = {
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://github.com/frosty110/friends-in-orbit/releases")
+        )
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         SettingsContent(
             onRetry = vm::onRetry,
@@ -380,7 +406,15 @@ fun SettingsScreen(
             onSourceCode = openSourceCode,
             onSelectTheme = vm::onSelectTheme,
             onSelectDarkMode = vm::onSelectDarkMode,
-            onAccentHue = vm::onAccentHue
+            onAccentHue = vm::onAccentHue,
+            updateState = updateState,
+            updateActions = UpdateActions(
+                onUpdate = updateVm::onUpdate,
+                onCancel = updateVm::onCancel,
+                onConfirm = updateVm::onConfirm,
+                onOpenInstallSettings = openInstallSettings,
+                onOpenReleases = openReleases
+            )
         )
         // Outside OrbitScreen, so it pads for the system itself (the
         // app-level commit snackbar's precedent): 16dp alone sat it on a
@@ -454,6 +488,9 @@ internal fun SettingsContent(
     onSelectTheme: (app.orbit.ui.theme.OrbitThemeId) -> Unit,
     onSelectDarkMode: (app.orbit.ui.theme.OrbitDarkMode) -> Unit,
     onAccentHue: (Int?) -> Unit,
+    // Null in a build that cannot update itself: no card (SET-19).
+    updateState: UpdateState? = null,
+    updateActions: UpdateActions = UpdateActions(),
     initialPage: SettingsPage? = null
 ) {
     val ready = state as? SettingsUiState.Ready
@@ -545,19 +582,22 @@ internal fun SettingsContent(
                     .padding(bottom = OrbitTheme.spacing.x7)
             ) {
                 when (shown) {
-                    null -> SettingsIndex(
-                        themeId = colorTheme,
-                        darkMode = darkMode,
-                        allowedPermissions = listOf(
-                            contactsPermission,
-                            callLogPermission.toPermissionStatus(),
-                            notificationsPermission
-                        ).count { it == PermissionStatus.Granted },
-                        lastCallSyncAtMs = lastSyncedAtMs,
-                        lastContactsSyncAtMs = lastContactsSyncAtMs,
-                        now = now,
-                        onOpen = { page = it }
-                    )
+                    null -> {
+                        SettingsIndex(
+                            themeId = colorTheme,
+                            darkMode = darkMode,
+                            allowedPermissions = listOf(
+                                contactsPermission,
+                                callLogPermission.toPermissionStatus(),
+                                notificationsPermission
+                            ).count { it == PermissionStatus.Granted },
+                            lastCallSyncAtMs = lastSyncedAtMs,
+                            lastContactsSyncAtMs = lastContactsSyncAtMs,
+                            now = now,
+                            onOpen = { page = it }
+                        )
+                        if (updateState != null) UpdateCard(updateState, updateActions)
+                    }
                     SettingsPage.Appearance -> SettingsCard {
                         AppearanceSection(
                             themeId = colorTheme,
@@ -700,7 +740,8 @@ private val previewGrantedSyncing: SettingsUiState = SettingsUiState.Ready(
 private fun SettingsContentPreviewHost(
     state: SettingsUiState,
     exportState: ExportUiState = ExportUiState.Idle,
-    page: SettingsPage? = null
+    page: SettingsPage? = null,
+    updateState: UpdateState? = null
 ) {
     OrbitTheme {
         SettingsContent(
@@ -724,6 +765,7 @@ private fun SettingsContentPreviewHost(
             onSelectTheme = {},
             onSelectDarkMode = {},
             onAccentHue = {},
+            updateState = updateState,
             initialPage = page
         )
     }
@@ -734,6 +776,13 @@ private fun SettingsContentPreviewHost(
 @Composable
 private fun SettingsContentPreview() {
     SettingsContentPreviewHost(state = previewState)
+}
+
+@PreviewLightDark
+@PreviewFontScale
+@Composable
+private fun SettingsContentUpdatePreview() {
+    SettingsContentPreviewHost(state = previewGrantedSyncing, updateState = UpdateState.Idle)
 }
 
 @PreviewLightDark

@@ -113,6 +113,27 @@
     <!-- Reset Orbit did not finish. The row stays, so Try again is the row. -->
     <string name="settings_reset_failed">Couldn\'t finish the reset. Try again.</string>
 
+    <!-- SET-19: the update card under the index, in builds from GitHub only. One line over one
+         button. %1$d: the build's number, for example 33. -->
+    <string name="settings_update_action">Update Orbit</string>
+    <string name="settings_update_action_install">Install</string>
+    <string name="settings_update_action_releases">Open the download page</string>
+    <string name="settings_update_idle">Get the newest build from GitHub</string>
+    <string name="settings_update_checking">Looking for a newer build…</string>
+    <string name="settings_update_newest">You have the newest build</string>
+    <!-- %2$d: megabytes so far, %3$d: megabytes in all. -->
+    <string name="settings_update_downloading">Downloading build %1$d: %2$d of %3$d MB. Keep Orbit open.</string>
+    <!-- Android closes the app to replace it and does not open it again. -->
+    <string name="settings_update_installing">Installing build %1$d. Orbit will close; open it again in a moment.</string>
+    <!-- Android is asking the person to confirm; the Install button brings its question back. -->
+    <string name="settings_update_confirm">Build %1$d is ready to install</string>
+    <string name="settings_update_needs_permission">Build %1$d is out. To install it, allow Orbit to install apps in your phone\'s settings.</string>
+    <string name="settings_update_different_key">Build %1$d can\'t install over this one, because it was signed with a different key. Export your data first, then uninstall Orbit, install the new build and import your backup.</string>
+    <string name="settings_update_failed_check">Couldn\'t check for a newer build. Nothing was changed.</string>
+    <string name="settings_update_failed_download">The download didn\'t finish. Nothing was changed.</string>
+    <string name="settings_update_failed_space">There isn\'t enough space on your phone for the update.</string>
+    <string name="settings_update_failed_install">Your phone didn\'t install the update. Nothing was changed.</string>
+
     <!-- About. -->
     <!-- %1$s: the version number, for example "1.4.0". -->
     <string name="settings_about_version">Version %1$s</string>

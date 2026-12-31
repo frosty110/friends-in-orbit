@@ -28,7 +28,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.orbit.R
 import app.orbit.calllog.CallLogPermissionState
 import app.orbit.data.PickerThresholds
+import app.orbit.ui.screens.settings.update.UpdateActions
 import app.orbit.ui.theme.OrbitTheme
+import app.orbit.update.UpdateState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -61,7 +63,9 @@ class SettingsPagesTest {
         initialPage: SettingsPage? = null,
         onRequestContacts: () -> Unit = {},
         onCommitThresholds: (PickerThresholds) -> Unit = {},
-        onBack: () -> Unit = {}
+        onBack: () -> Unit = {},
+        updateState: UpdateState? = null,
+        updateActions: UpdateActions = UpdateActions()
     ) {
         compose.setContent {
             OrbitTheme {
@@ -85,6 +89,8 @@ class SettingsPagesTest {
                     onSelectTheme = {},
                     onSelectDarkMode = {},
                     onAccentHue = {},
+                    updateState = updateState,
+                    updateActions = updateActions,
                     initialPage = initialPage
                 )
             }
@@ -129,6 +135,59 @@ class SettingsPagesTest {
         compose.onNodeWithText(string(R.string.settings_index_permissions_all)).assertExists()
         compose.onNodeWithText(context.resources.getQuantityString(R.plurals.settings_index_attention, 1, 1))
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun the_index_carries_the_update_button_only_in_a_build_that_can_update() {
+        var updates = 0
+        var state by mutableStateOf<UpdateState?>(null)
+        compose.setContent {
+            OrbitTheme {
+                SettingsContent(
+                    state = allAllowed,
+                    onBack = {},
+                    onOpenIgnored = {},
+                    onOpenCallHistory = {},
+                    onOpenAndroidSettings = {},
+                    onRequestContactsPermission = {},
+                    onRequestCallLogPermission = {},
+                    onRequestNotificationsPermission = {},
+                    onManualResync = {},
+                    onManualContactsResync = {},
+                    onImportDaysChanged = {},
+                    onCommitThresholds = {},
+                    onExport = {},
+                    onImport = {},
+                    onResetConfirmed = {},
+                    onSourceCode = {},
+                    onSelectTheme = {},
+                    onSelectDarkMode = {},
+                    onAccentHue = {},
+                    updateState = state,
+                    updateActions = UpdateActions(onUpdate = { updates++ })
+                )
+            }
+        }
+        val label = string(R.string.settings_update_action)
+        compose.onNodeWithText(label).assertDoesNotExist()
+
+        state = UpdateState.Idle
+        compose.onNodeWithText(label).performScrollTo().performClick()
+        assertEquals(1, updates)
+    }
+
+    @Test
+    fun a_build_signed_with_another_key_says_so_and_opens_the_download_page() {
+        var opened = 0
+        setSettings(
+            state = allAllowed,
+            updateState = UpdateState.DifferentKey(33),
+            updateActions = UpdateActions(onOpenReleases = { opened++ })
+        )
+
+        compose.onNodeWithText(context.getString(R.string.settings_update_different_key, 33)).assertExists()
+        compose.onNodeWithText(string(R.string.settings_update_action_releases)).performScrollTo().performClick()
+        assertEquals(1, opened)
     }
 
     @Test

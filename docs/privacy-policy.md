@@ -19,6 +19,13 @@ Nothing leaves your device. Orbit has no servers, no analytics, no cloud sync, a
 third-party SDKs that transmit data anywhere. Every byte Orbit reads or stores lives on
 your phone and nowhere else.
 
+### If you installed Orbit from GitHub
+
+Test builds from Orbit's GitHub page have an Update Orbit button in Settings. When you tap
+it, and only then, Orbit asks GitHub for the newest build and downloads it. Nothing about
+you, your people or your calls is sent; as with any download, GitHub sees your internet
+address. The Google Play version has no such button and no internet access.
+
 ---
 
 ## What Orbit accesses and why
