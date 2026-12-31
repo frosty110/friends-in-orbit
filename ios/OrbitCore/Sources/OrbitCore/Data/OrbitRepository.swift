@@ -266,29 +266,62 @@ public final class OrbitRepository {
 
     // MARK: The card's moves (CARD-02)
 
-    /// Later: further out on this list, and one more skip.
-    public func later(contactId: Int64, listId: Int64) throws {
+    /// Later: further out on this list, and one more skip. Returns the
+    /// move, for Undo (CARD-02).
+    @discardableResult
+    public func later(contactId: Int64, listId: Int64) throws -> Move {
         let now = clock.now()
-        try mutate { d in
-            guard let i = d.memberships.firstIndex(where: { $0.contactId == contactId && $0.listId == listId }) else {
-                throw OrbitError.membershipMissing
-            }
-            let amount = Schedule.moveAmount(memberCount: d.memberships.filter { $0.listId == listId }.count)
-            d.memberships[i].nextDueAt = Schedule.nextDueAfterLater(d.memberships[i], now: now, amount: amount)
-            d.memberships[i].skipCount += 1
+        return try move(contactId: contactId, listId: listId) { m, amount in
+            m.nextDueAt = Schedule.nextDueAfterLater(m, now: now, amount: amount)
+            m.skipCount += 1
         }
     }
 
     /// Sooner: earlier on this list, never before now. Skips are untouched.
-    public func sooner(contactId: Int64, listId: Int64) throws {
+    @discardableResult
+    public func sooner(contactId: Int64, listId: Int64) throws -> Move {
         let now = clock.now()
+        return try move(contactId: contactId, listId: listId) { m, amount in
+            m.nextDueAt = Schedule.nextDueAfterSooner(m, now: now, amount: amount)
+        }
+    }
+
+    /// A Later or Sooner, kept so it can be undone: the membership before
+    /// and after.
+    public struct Move: Equatable, Sendable {
+        public let before: Membership
+        public let after: Membership
+    }
+
+    private func move(contactId: Int64, listId: Int64, _ change: (inout Membership, TimeInterval) -> Void) throws -> Move {
+        var result: Move?
         try mutate { d in
             guard let i = d.memberships.firstIndex(where: { $0.contactId == contactId && $0.listId == listId }) else {
                 throw OrbitError.membershipMissing
             }
             let amount = Schedule.moveAmount(memberCount: d.memberships.filter { $0.listId == listId }.count)
-            d.memberships[i].nextDueAt = Schedule.nextDueAfterSooner(d.memberships[i], now: now, amount: amount)
+            let before = d.memberships[i]
+            change(&d.memberships[i], amount)
+            result = Move(before: before, after: d.memberships[i])
         }
+        guard let result else { throw OrbitError.membershipMissing }
+        return result
+    }
+
+    /// Undo of a Later or Sooner (CARD-02). It never overwrites something
+    /// newer: if the membership is no longer what the move left (a call, a
+    /// later move, a removal), nothing is written and it returns false, so
+    /// the caller can say "Can't undo that now."
+    public func undo(_ move: Move) throws -> Bool {
+        guard let current = data.memberships.first(where: { $0.contactId == move.after.contactId && $0.listId == move.after.listId }),
+              current == move.after else { return false }
+        try mutate { d in
+            guard let i = d.memberships.firstIndex(where: { $0.contactId == move.after.contactId && $0.listId == move.after.listId }) else {
+                throw OrbitError.membershipMissing
+            }
+            d.memberships[i] = move.before
+        }
+        return true
     }
 
     // MARK: Calls (CALL-08 to CALL-12)

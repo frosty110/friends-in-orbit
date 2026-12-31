@@ -170,15 +170,55 @@ final class AppModel {
 
     func later(_ person: SequencedContact) {
         let name = person.contact.displayName
-        if attempt("Couldn't move \(name) to later. Try again.", { try $0.later(contactId: person.contact.id, listId: person.membership.listId) }) {
-            notice = "\(name) moved to later."
+        var done: OrbitRepository.Move?
+        if attempt("Couldn't move \(name) to later. Try again.", { done = try $0.later(contactId: person.contact.id, listId: person.membership.listId) }), let done {
+            offerUndo("\(name) moved to later.", done)
         }
     }
 
     func sooner(_ person: SequencedContact) {
         let name = person.contact.displayName
-        if attempt("Couldn't move \(name) sooner. Try again.", { try $0.sooner(contactId: person.contact.id, listId: person.membership.listId) }) {
-            notice = "\(name) moved sooner."
+        var done: OrbitRepository.Move?
+        if attempt("Couldn't move \(name) sooner. Try again.", { done = try $0.sooner(contactId: person.contact.id, listId: person.membership.listId) }), let done {
+            offerUndo("\(name) moved sooner.", done)
+        }
+    }
+
+    // MARK: Undo (CARD-02)
+
+    /// The newest move's Undo. It belongs to the notice that offered it, so
+    /// a newer notice (or a newer move) takes it away, and only the newest
+    /// move can be undone.
+    private(set) var undoOffer: UndoOffer?
+
+    struct UndoOffer: Equatable {
+        let id = UUID()
+        let notice: String
+        let move: OrbitRepository.Move
+    }
+
+    /// The Undo for the notice showing now, if it has one.
+    var currentUndo: UndoOffer? {
+        guard let undoOffer, undoOffer.notice == notice else { return nil }
+        return undoOffer
+    }
+
+    private func offerUndo(_ text: String, _ move: OrbitRepository.Move) {
+        notice = text
+        undoOffer = UndoOffer(notice: text, move: move)
+    }
+
+    func undo(_ offer: UndoOffer) {
+        guard offer == undoOffer, let repository else { return }
+        undoOffer = nil
+        notice = nil
+        do {
+            var undone = false
+            try perform { _ in undone = try repository.undo(offer.move) }
+            if !undone { notice = "Can't undo that now. Something changed since." }
+        } catch {
+            notice = "Couldn't undo that. Try again."
+            undoOffer = UndoOffer(notice: notice!, move: offer.move)
         }
     }
 
