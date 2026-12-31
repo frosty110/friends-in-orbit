@@ -9,4 +9,5 @@ enum Route: Hashable {
     case lists
     case listSettings(Int64)
     case settings
+    case week(Int64)
 }

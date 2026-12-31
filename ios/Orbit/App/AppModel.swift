@@ -67,11 +67,15 @@ final class AppModel {
     /// The list's week row (HOME-15): the seven days ending today, with the
     /// calls of the people on the list.
     func week(listId: Int64) -> [RhythmDay] {
+        Rhythm.week(calls: listCalls(listId: listId), today: Date())
+    }
+
+    /// Every call with someone on the list, for its strip and its Week screen.
+    func listCalls(listId: Int64) -> [CallEvent] {
         _ = revision
         guard let repository else { return [] }
         let members = Set(repository.memberships(listId: listId).map(\.contactId))
-        let calls = repository.data.callEvents.filter { members.contains($0.contactId) }
-        return Rhythm.week(calls: calls, today: Date())
+        return repository.data.callEvents.filter { members.contains($0.contactId) }
     }
 
     func lastSpokeAt(contactId: Int64) -> Date? { _ = revision; return repository?.lastSpokeAt(contactId: contactId) }

@@ -52,6 +52,7 @@ struct HomeView: View {
             case .lists: ListsView()
             case .listSettings(let id): ListSettingsView(listId: id)
             case .settings: SettingsView()
+            case .week(let id): WeekView(listId: id)
             }
         }
         .sheet(isPresented: $creatingList) {
@@ -88,8 +89,13 @@ private struct ListCard: View {
                     .font(OrbitTheme.Typography.body)
                     .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
             }
-            WeekRow(days: model.week(listId: list.id))
-                .padding(.top, OrbitTheme.Spacing.s2)
+            // The strip opens the Week screen, on this week (HOME-15).
+            NavigationLink(value: Route.week(list.id)) {
+                WeekRow(days: model.week(listId: list.id))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("See your week")
+            .padding(.top, OrbitTheme.Spacing.s2)
         }
         .padding(OrbitTheme.Spacing.s5)
         .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum, alignment: .leading)
@@ -194,7 +200,8 @@ private struct WeekRow: View {
         let busiest = days.map(\.totalSeconds).max() ?? 0
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
             HStack(spacing: OrbitTheme.Spacing.s3) {
-                Text("Last 7 days")
+                Label("See your week", systemImage: "chevron.right")
+                    .labelStyle(TrailingIcon())
                     .font(OrbitTheme.Typography.label)
                     .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
                 Spacer()
@@ -266,6 +273,16 @@ private struct LegendKey: View {
             Text(label)
                 .font(OrbitTheme.Typography.label)
                 .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
+        }
+    }
+}
+
+/// Text, then its icon: "See your week ›".
+private struct TrailingIcon: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: OrbitTheme.Spacing.s1) {
+            configuration.title
+            configuration.icon.imageScale(.small)
         }
     }
 }
