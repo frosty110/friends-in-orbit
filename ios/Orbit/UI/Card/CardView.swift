@@ -20,7 +20,13 @@ struct CardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add people") { addingPeople = true }
+                Menu {
+                    Button("Add people") { addingPeople = true }
+                    NavigationLink("Browse people", value: Route.browse(listId))
+                    NavigationLink("List settings", value: Route.listSettings(listId))
+                } label: {
+                    Label("List", systemImage: "ellipsis.circle")
+                }
             }
         }
         .sheet(isPresented: $addingPeople) {
@@ -74,10 +80,16 @@ private struct PersonCard: View {
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s5) {
             Spacer(minLength: OrbitTheme.Spacing.s4)
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                Text(person.contact.displayName)
-                    .font(OrbitTheme.Typography.contactName)
-                    .foregroundStyle(OrbitTheme.Colors.foreground)
-                    .accessibilityAddTraits(.isHeader)
+                // The face opens details and never dials (card-view README).
+                NavigationLink(value: Route.contact(person.contact.id)) {
+                    Text(person.contact.displayName)
+                        .font(OrbitTheme.Typography.contactName)
+                        .foregroundStyle(OrbitTheme.Colors.foreground)
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint("Opens details")
                 Text(lastLine)
                     .font(OrbitTheme.Typography.body)
                     .foregroundStyle(OrbitTheme.Colors.foregroundMuted)

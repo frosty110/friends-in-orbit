@@ -30,7 +30,9 @@ struct RootView: View {
                 HomeView()
             }
         }
-        .tint(OrbitTheme.Colors.accent)
+        // Plain ink for system controls (toolbar items, links, menus), so the
+        // accent is spent only where a screen asks for it (rules.md Design 5).
+        .tint(OrbitTheme.Colors.foreground)
         .showsNotices()
         .confirmationDialog(
             confirmTitle,
