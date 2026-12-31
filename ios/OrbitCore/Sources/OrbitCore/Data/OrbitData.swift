@@ -13,6 +13,12 @@ public struct OrbitData: Codable, Equatable, Sendable {
     /// A call started from Orbit, waiting for "Did you reach them?" (CALL-08).
     public var pendingCall: PendingCall?
     public var nextId: Int64
+    /// The widget Laters already applied that may still sit in the widget's
+    /// queue (WIDGET-17): the queue is cleared after the save, so if that
+    /// clear fails they are read again and must not move anyone twice.
+    /// Holds only ids from the last queue read. Optional so older files
+    /// decode.
+    public var appliedWidgetLaters: [UUID]?
 
     public static let currentSchemaVersion = 1
 

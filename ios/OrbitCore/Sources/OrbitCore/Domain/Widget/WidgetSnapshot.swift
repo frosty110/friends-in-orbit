@@ -78,6 +78,15 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
             self.snapshot = snapshot
             self.byList = byList
         }
+
+        /// A timeline written before per-list queues still decodes, so an
+        /// update keeps the widget's faces until Orbit next writes.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            date = try c.decode(Date.self, forKey: .date)
+            snapshot = try c.decode(WidgetSnapshot.self, forKey: .snapshot)
+            byList = try c.decodeIfPresent([Int64: WidgetSnapshot].self, forKey: .byList) ?? [:]
+        }
     }
 
     /// A list a widget can follow, for Widget settings' picker.
@@ -97,6 +106,12 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
     public init(entries: [Entry], lists: [ListChoice] = []) {
         self.entries = entries
         self.lists = lists
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        entries = try c.decode([Entry].self, forKey: .entries)
+        lists = try c.decodeIfPresent([ListChoice].self, forKey: .lists) ?? []
     }
 
     public static let empty = WidgetTimeline(entries: [])
@@ -227,10 +242,32 @@ public struct WidgetLaterQueue: Codable, Equatable, Sendable {
         /// name could come straight back from another list.
         public let listId: Int64?
         public let tappedAt: Date
-        public init(contactId: Int64, listId: Int64?, tappedAt: Date) {
+        /// Which tap this is, so Orbit applies it once even if the queue
+        /// could not be cleared after a save and is read again.
+        public let id: UUID
+        public init(contactId: Int64, listId: Int64?, tappedAt: Date, id: UUID = UUID()) {
             self.contactId = contactId
             self.listId = listId
             self.tappedAt = tappedAt
+            self.id = id
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            contactId = try c.decode(Int64.self, forKey: .contactId)
+            listId = try c.decodeIfPresent(Int64.self, forKey: .listId)
+            tappedAt = try c.decode(Date.self, forKey: .tappedAt)
+            id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        }
+
+        /// Whether `other`, tapped later, is the same move again: the same
+        /// person, on a list this one already moves them on, while this one
+        /// still hides them. The widget only shows that person from a stale
+        /// face (a double tap before it redraws), so it is not a new Later.
+        public func covers(_ other: Request) -> Bool {
+            contactId == other.contactId
+                && (listId == nil || listId == other.listId)
+                && other.tappedAt.timeIntervalSince(tappedAt) < WidgetLaterQueue.hideFor
         }
     }
 
@@ -238,6 +275,15 @@ public struct WidgetLaterQueue: Codable, Equatable, Sendable {
     public init(requests: [Request] = []) { self.requests = requests }
 
     public static let fileName = "laters.json"
+
+    /// Adds a tap unless a pending one already covers it (see `covers`).
+    /// Returns whether it was added.
+    @discardableResult
+    public mutating func add(_ request: Request) -> Bool {
+        guard !requests.contains(where: { $0.covers(request) }) else { return false }
+        requests.append(request)
+        return true
+    }
 
     /// A move goes at least a day, so after a day a request no longer hides.
     public static let hideFor: TimeInterval = 24 * 3600

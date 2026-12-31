@@ -42,7 +42,7 @@ enum WidgetFiles {
         var writeError: Error?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &coordinationError) { url in
             var queue = WidgetLaterQueue.decoded(try? Data(contentsOf: url))
-            queue.requests.append(request)
+            guard queue.add(request) else { return } // a double tap: already queued
             do {
                 try queue.encoded().write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 var values = URLResourceValues()

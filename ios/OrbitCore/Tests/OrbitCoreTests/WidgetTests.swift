@@ -183,4 +183,38 @@ final class WidgetTests: XCTestCase {
         // So the widget has an entry there.
         XCTAssertTrue(timeline.turns(after: tapped, until: tapped.addingTimeInterval(24 * 3600)).contains(benDue.addingTimeInterval(1)))
     }
+
+    func testADoubleTapOrAReplayedQueueMovesThePersonOnce() throws {
+        // Codex on PR 36.
+        let ids = try seed(["Ana", "Ben"])
+        let family = try repo.createList(name: "Family", contactIds: ids)
+        func due() -> Date? { repo.data.memberships.first { $0.contactId == ids[0] && $0.listId == family.id }?.nextDueAt }
+
+        // The widget refuses a second tap on someone it already hides.
+        var queue = WidgetLaterQueue()
+        XCTAssertTrue(queue.add(.init(contactId: ids[0], listId: family.id, tappedAt: T0)))
+        XCTAssertFalse(queue.add(.init(contactId: ids[0], listId: family.id, tappedAt: T0.addingTimeInterval(1))))
+        XCTAssertFalse(queue.add(.init(contactId: ids[0], listId: family.id, tappedAt: T0.addingTimeInterval(2))))
+        // An every-list tap is not covered by a one-list one.
+        XCTAssertTrue(queue.add(.init(contactId: ids[0], listId: nil, tappedAt: T0.addingTimeInterval(3))))
+
+        // A race past that check still moves her once.
+        let first = WidgetLaterQueue.Request(contactId: ids[0], listId: family.id, tappedAt: T0)
+        let again = WidgetLaterQueue.Request(contactId: ids[0], listId: family.id, tappedAt: T0.addingTimeInterval(1))
+        XCTAssertEqual(try repo.applyWidgetLaters([first, again]), 1)
+        let moved = due()
+        // The queue wasn't cleared and is read again: nothing moves twice.
+        XCTAssertEqual(try repo.applyWidgetLaters([first, again]), 0)
+        XCTAssertEqual(due(), moved)
+        // A new tap a day on is a real Later.
+        let next = WidgetLaterQueue.Request(contactId: ids[0], listId: family.id, tappedAt: T0.addingTimeInterval(25 * 3600))
+        XCTAssertEqual(try repo.applyWidgetLaters([first, again, next]), 1)
+    }
+
+    func testATimelineFromBeforePerListQueuesStillDecodes() throws {
+        let old = #"{"entries":[{"date":0,"snapshot":{"people":[{"contactId":1,"listId":2,"name":"Ana"}]}}]}"#
+        let timeline = WidgetTimeline.decoded(Data(old.utf8))
+        XCTAssertEqual(timeline.entries.first?.snapshot.people.map(\.name), ["Ana"])
+        XCTAssertEqual(timeline.lists, [])
+    }
 }

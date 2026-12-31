@@ -109,13 +109,25 @@ public final class OrbitRepository {
     /// Applies the Laters tapped on the widget (WIDGET-17), each as of when
     /// it was tapped, in one save: on the list a one-list widget follows, or
     /// on every list the person is on. A person or list gone since is
-    /// skipped. Returns how many memberships moved.
+    /// skipped, and so is a tap applied before (the queue survived a failed
+    /// clear) or covered by an earlier one in the queue (a double tap that
+    /// raced past the widget's own check). Returns how many memberships
+    /// moved.
     @discardableResult
     public func applyWidgetLaters(_ requests: [WidgetLaterQueue.Request]) throws -> Int {
         guard !requests.isEmpty else { return 0 }
+        let applied = Set(data.appliedWidgetLaters ?? [])
+        var seen: [WidgetLaterQueue.Request] = []
+        var kept: [WidgetLaterQueue.Request] = []
+        for request in requests.sorted(by: { $0.tappedAt < $1.tappedAt }) {
+            defer { seen.append(request) }
+            if applied.contains(request.id) || seen.contains(where: { $0.covers(request) }) { continue }
+            kept.append(request)
+        }
         var moved = 0
         try mutate { d in
-            for request in requests {
+            d.appliedWidgetLaters = requests.map(\.id)
+            for request in kept {
                 let active = Set(d.lists.filter { !$0.isArchived }.map(\.id))
                 for i in d.memberships.indices where d.memberships[i].contactId == request.contactId {
                     let listId = d.memberships[i].listId
