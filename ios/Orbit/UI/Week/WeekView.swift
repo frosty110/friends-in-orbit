@@ -132,7 +132,7 @@ struct WeekView: View {
                         Text(day.start.formatted(.dateTime.weekday(.narrow)))
                         Text(day.start.formatted(.dateTime.day()))
                     }
-                    .font(OrbitTheme.Typography.label.weight(isToday ? .bold : .medium))
+                    .font(OrbitTheme.Typography.labelWeight(isToday ? .bold : .medium))
                     .foregroundStyle(isToday ? OrbitTheme.Colors.foreground : OrbitTheme.Colors.foregroundMuted)
                     .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum)
                 }

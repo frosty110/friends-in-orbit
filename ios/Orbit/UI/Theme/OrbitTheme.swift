@@ -63,8 +63,26 @@ enum OrbitTheme {
         static let label = scaled(13, .medium, relativeTo: .footnote)
         static let micro = scaled(12, .regular, relativeTo: .caption)
 
+        /// The label and body sizes in another of Inter's weights (today's
+        /// row, a button's title). Use these, not `.weight(_:)`, which can't
+        /// pick a static face.
+        static func labelWeight(_ weight: Font.Weight) -> Font { scaled(13, weight, relativeTo: .footnote) }
+        static func bodyWeight(_ weight: Font.Weight) -> Font { scaled(16, weight, relativeTo: .body) }
+
+        /// Inter by its face's PostScript name, one file per weight (the
+        /// bundled static faces; a weight modifier on the family can fall
+        /// back to the system font). Scales with Dynamic Type.
         private static func scaled(_ size: CGFloat, _ weight: Font.Weight, relativeTo style: Font.TextStyle) -> Font {
-            Font.custom("Inter", size: size, relativeTo: style).weight(weight)
+            Font.custom(face(weight), size: size, relativeTo: style)
+        }
+
+        static func face(_ weight: Font.Weight) -> String {
+            switch weight {
+            case .bold, .heavy, .black: return "Inter-Bold"
+            case .semibold: return "Inter-SemiBold"
+            case .medium: return "Inter-Medium"
+            default: return "Inter-Regular"
+            }
         }
     }
 

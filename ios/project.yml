@@ -41,6 +41,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: io.github.frosty110.orbit
             CFBundleURLSchemes: [orbit]
+        # Inter, the app's typeface (the same files as Android's res/font).
+        UIAppFonts: [Inter-Regular.ttf, Inter-Medium.ttf, Inter-SemiBold.ttf, Inter-Bold.ttf]
     # The App Group is the widget's one door to the app's data (WIDGET-03).
     entitlements:
       path: Support/Orbit.entitlements
@@ -66,12 +68,14 @@ targets:
       # The widget draws with the app's tokens (Design 1).
       - path: Orbit/UI/Theme/OrbitTheme.swift
       - path: Orbit/UI/Theme/Avatar.swift
+      - path: Orbit/Resources/Fonts
     dependencies:
       - package: OrbitCore
     info:
       path: Support/OrbitWidget-Info.plist
       properties:
         CFBundleDisplayName: Orbit
+        UIAppFonts: [Inter-Regular.ttf, Inter-Medium.ttf, Inter-SemiBold.ttf, Inter-Bold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

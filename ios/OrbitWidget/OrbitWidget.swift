@@ -252,7 +252,7 @@ struct CallLink: View {
     var body: some View {
         Link(destination: WidgetLinks.call(person)) {
             Label("Call", systemImage: "phone.fill")
-                .font(OrbitTheme.Typography.body.weight(.semibold))
+                .font(OrbitTheme.Typography.bodyWeight(.semibold))
                 .foregroundStyle(OrbitTheme.Colors.onAccent)
                 .padding(.horizontal, OrbitTheme.Spacing.s4)
                 .frame(minWidth: OrbitTheme.tapMinimum, minHeight: OrbitTheme.tapMinimum)

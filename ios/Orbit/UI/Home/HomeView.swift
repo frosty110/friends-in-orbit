@@ -214,7 +214,7 @@ private struct WeekRow: View {
                     let isToday = index == days.count - 1
                     GridRow {
                         Text(isToday ? "Today" : day.start.formatted(.dateTime.weekday(.abbreviated).day()))
-                            .font(OrbitTheme.Typography.label.weight(isToday ? .semibold : .medium))
+                            .font(OrbitTheme.Typography.labelWeight(isToday ? .semibold : .medium))
                             .foregroundStyle(isToday ? OrbitTheme.Colors.foreground : OrbitTheme.Colors.foregroundMuted)
                             .lineLimit(1)
                             .fixedSize()
