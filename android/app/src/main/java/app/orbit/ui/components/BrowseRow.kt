@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,13 +79,14 @@ import app.orbit.ui.util.asString
  * caller's click semantics in that case.
  *
  * Browse's sequence (2026-10-07), all default-valued so Search is untouched:
- *   - [leadingCell] swaps the 24dp number column and its 20dp inset for one
- *     48dp cell: a grip and the number. With [dragHandle] the cell is the
- *     drag handle (the caller's `draggableHandle()` modifier, BROWSE-08),
- *     named [dragHandleLabel] for TalkBack, the Lists row's precedent; without
- *     it the grip is blank, so a paused row's avatar lines up with a draggable
- *     one. The cell replaces the 20dp inset and the 24dp number column
- *     rather than adding to them, so the name loses 4dp, not 48, at 200%.
+ *   - [leadingCell] drops the row's own 20dp side insets: Browse's list
+ *     already sits 16dp in from each edge, and the two insets together left
+ *     the second line so little room that "Up now · Last call: 3 weeks ago"
+ *     wrapped onto a third line. The number starts at the list's edge and the
+ *     dial button ends there (its icon sits inside its own 48dp). There is no
+ *     grip: a row moves on press and hold anywhere on it (BROWSE-08, since
+ *     2026-12-31; a drag handle on the number until then), which the caller
+ *     wires on its own Row.
  *   - [whenLabel] opens the second line: "Up now · Last call: 3 days ago"
  *     (BROWSE-07), "Until 12 Oct" on a paused row, or "On your card · Last
  *     call: 3 days ago" on the card's person's row (BROWSE-09; Browse's
@@ -112,8 +112,6 @@ fun BrowseRow(
     showDial: Boolean = true,
     whenLabel: String? = null,
     leadingCell: Boolean = false,
-    dragHandle: Modifier? = null,
-    dragHandleLabel: String? = null,
     // More TalkBack actions after "Call" and "Open details" (Browse's "Move
     // up" and "Move down", BROWSE-08). They go in this row's one list: a
     // caller that set its own list on an ancestor would replace this one,
@@ -137,9 +135,9 @@ fun BrowseRow(
             .heightIn(min = OrbitTheme.spacing.tapMin)
             .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
             .then(
-                // The leading cell is its own inset (see the KDoc).
+                // Edge to edge: the row adds no side insets of its own (see the KDoc).
                 if (leadingCell) {
-                    Modifier.padding(end = OrbitTheme.spacing.x5, top = OrbitTheme.spacing.x3, bottom = OrbitTheme.spacing.x3)
+                    Modifier.padding(vertical = OrbitTheme.spacing.x3)
                 } else {
                     Modifier.padding(horizontal = OrbitTheme.spacing.x5, vertical = OrbitTheme.spacing.x3)
                 }
@@ -167,33 +165,7 @@ fun BrowseRow(
             }
     ) {
         // The number column: QueuePositionText documents its 24dp.
-        if (leadingCell) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = (dragHandle ?: Modifier)
-                    .defaultMinSize(minWidth = OrbitTheme.spacing.tapMin, minHeight = OrbitTheme.spacing.tapMin)
-                    .then(
-                        if (dragHandle != null && dragHandleLabel != null) {
-                            Modifier.semantics { contentDescription = dragHandleLabel }
-                        } else {
-                            Modifier
-                        }
-                    )
-            ) {
-                Box(modifier = Modifier.width(OrbitTheme.spacing.x6), contentAlignment = Alignment.Center) {
-                    if (dragHandle != null) {
-                        PhIcon(
-                            name = "dots-six-vertical",
-                            size = OrbitTheme.spacing.x4, // 16dp visual; the cell stays 48dp
-                            tint = OrbitTheme.colors.fgSubtle
-                        )
-                    }
-                }
-                QueuePositionText(queuePosition, isHead)
-            }
-        } else {
-            QueuePositionText(queuePosition, isHead)
-        }
+        QueuePositionText(queuePosition, isHead)
         Avatar(name = displayName, size = 44.dp, photoUri = if (curtain) null else contact.photoUri)
         Column(modifier = Modifier.weight(1f)) {
             // The name, alone on its line with the column's whole width, so it
@@ -298,10 +270,9 @@ private fun previewContact(name: String, lastCalled: UiText?) = Contact(
 private fun BrowseRowPreview() {
     OrbitTheme {
         Column(modifier = Modifier.background(OrbitTheme.colors.bg)) {
-            // Browse's sequence row: the grip and number cell, on the card's
-            // person, whose second line opens with "On your card" in place of
-            // the when word (BROWSE-09). The handle masks under the curtain as
-            // Browse's does.
+            // Browse's sequence row, edge to edge, on the card's person,
+            // whose second line opens with "On your card" in place of the
+            // when word (BROWSE-09).
             BrowseRow(
                 contact = previewContact("Mei Tanaka", UiText.plural(R.plurals.time_ago_days, 4, 4)),
                 onTap = null,
@@ -309,13 +280,7 @@ private fun BrowseRowPreview() {
                 queuePosition = 1,
                 isHead = true,
                 whenLabel = stringResource(R.string.browse_row_on_your_card),
-                leadingCell = true,
-                dragHandle = Modifier,
-                dragHandleLabel = if (LocalPrivacyCurtain.current) {
-                    stringResource(R.string.browse_row_reorder_unnamed)
-                } else {
-                    stringResource(R.string.browse_row_reorder, "Mei Tanaka")
-                }
+                leadingCell = true
             )
             BrowseRow(
                 contact = previewContact("Avery Quinn", UiText.plural(R.plurals.time_ago_days, 3, 3)),

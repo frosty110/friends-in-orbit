@@ -18,6 +18,8 @@ Drift since the render:
 - 2026-10-07: one sequence in the card's order under "Next up", each row saying when, then the Paused and Ignored groups; drag handles that move a person (BROWSE-07, BROWSE-08). Opened from the card, the card's person is first, "On your card" (BROWSE-09).
 - 2026-10-08: no accent dot, and no "Paused" or "Ignored" words beside names: the second line says when ("Up now · Last call: 11 days ago"). Browse now spends no accent.
 
+- 2026-12-31: no drag handle; press and hold a row to move it, or let go where it is for the quick actions; the row's own side insets went, so most second lines fit one line (BROWSE-08).
+
 Before and after: [Browse](../before-after/README.md#browse).
 
 ## Where it's going

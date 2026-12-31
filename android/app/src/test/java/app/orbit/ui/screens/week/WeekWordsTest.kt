@@ -85,15 +85,15 @@ class WeekWordsTest {
     }
 
     @Test
-    fun `the axis follows the phone's clock, every three hours from 3am`() {
+    fun `the axis follows the phone's clock, every three hours`() {
         assertEquals(
-            listOf("3am", "6am", "9am", "12pm", "3pm", "6pm", "9pm"),
+            listOf("12am", "3am", "6am", "9am", "12pm", "3pm", "6pm", "9pm"),
             hourLabels(use24Hour = false).map { it.second },
         )
         assertEquals(
-            listOf("03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00"),
+            listOf("00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00"),
             hourLabels(use24Hour = true).map { it.second },
         )
-        assertEquals(listOf(3, 6, 9, 12, 15, 18, 21), hourLabels(use24Hour = false).map { it.first })
+        assertEquals(listOf(0, 3, 6, 9, 12, 15, 18, 21), hourLabels(use24Hour = false).map { it.first })
     }
 }

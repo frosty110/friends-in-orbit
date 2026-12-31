@@ -12,7 +12,7 @@
 
 **No render.** The screen shipped on 2026-10-07, after the 2026-10-05 renders, and no picture of it is in the repo. The flows prototype draws it (below).
 
-What it shows, in brief (the page view is canonical): a list's calls as seven day columns, midnight at the top, each call a block at its start time and as tall as it lasted, in the person's colour with the strip's direction mark. Today's column head is ink and heavier type, never the accent.
+What it shows, in brief (the page view is canonical): a list's calls as seven day columns over only the hours they fall in, 9am to 9pm at least (HOME-16, 2026-12-31; midnight to midnight until then), each call a block at its start time and as tall as it lasted, in the person's colour with the strip's direction mark. Today's column head is ink and heavier type, never the accent.
 
 ## Where it's going
 

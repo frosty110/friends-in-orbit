@@ -641,7 +641,7 @@ class BrowseViewModel @Inject constructor(
     private val reorderMutex = Mutex()
 
     /**
-     * A drop in the sequence, from the handle or TalkBack's Move up / Move
+     * A drop in the sequence, from press and hold or TalkBack's Move up / Move
      * down: [contactId] now follows [placeAfter] (null: the top of the
      * sequence). The screen shows the dropped order at once ([pendingMove]);
      * the write goes through [ReorderSequenceUseCase], which says which way

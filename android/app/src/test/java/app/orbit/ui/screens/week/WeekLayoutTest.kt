@@ -7,6 +7,7 @@ import app.orbit.data.feed.bucketRhythm
 import app.orbit.domain.callEventFixture
 import app.orbit.domain.contactFixture
 import app.orbit.ui.screens.home.RhythmCall
+import app.orbit.ui.screens.home.RhythmDay
 import app.orbit.ui.util.formatDuration
 import java.time.Instant
 import java.time.LocalDate
@@ -256,5 +257,50 @@ class WeekLayoutTest {
         val placed = place(rc(1L, 8 * 60, 10), rc(2L, 12 * 60, 10))
 
         assertTrue(placed.all { it.lane == 0 && it.lanes == 1 })
+    }
+
+    // HOME-16: only the hours the week's calls fall in.
+
+    private fun page(vararg calls: RhythmCall) = WeekPage(
+        firstDay = LocalDate.of(2026, 10, 1),
+        days = listOf(RhythmDay(calls.toList())) + List(6) { RhythmDay(emptyList()) },
+    )
+
+    @Test
+    fun `a quiet week and a daytime week both show 9am to 9pm`() {
+        assertEquals(HourWindow(9, 21), weekWindow(page(), minBlockMinutes = 21))
+        assertEquals(HourWindow(9, 21), weekWindow(page(rc(1L, 12 * 60, 30), rc(2L, 20 * 60, 30)), minBlockMinutes = 21))
+    }
+
+    @Test
+    fun `an early call opens the window on the hour before it, with room above`() {
+        assertEquals(6, weekWindow(page(rc(1L, 6 * 60 + 40, 10)), minBlockMinutes = 21).startHour)
+        // 9:10 is less than the margin past 9am: the hour before opens too.
+        assertEquals(8, weekWindow(page(rc(1L, 9 * 60 + 10, 10)), minBlockMinutes = 21).startHour)
+    }
+
+    @Test
+    fun `a late call, floor included, closes the window on the hour after it`() {
+        // Ends 9:30pm, plus the margin: 10pm. Ends 9:50pm: past 10pm with the margin, so 11pm.
+        assertEquals(22, weekWindow(page(rc(1L, 21 * 60, 30)), minBlockMinutes = 21).endHour)
+        assertEquals(23, weekWindow(page(rc(1L, 21 * 60 + 20, 30)), minBlockMinutes = 21).endHour)
+        // A 3-minute call at 9:00pm still draws 21 minutes: the margin takes it past 9:30, to 10pm.
+        assertEquals(22, weekWindow(page(rc(1L, 21 * 60, 3)), minBlockMinutes = 21).endHour)
+        assertEquals(24, weekWindow(page(rc(1L, 23 * 60 + 30, 60)), minBlockMinutes = 21).endHour)
+    }
+
+    @Test
+    fun `inside a window a target never pokes above its top`() {
+        val p = placeDay(listOf(rc(1L, 9 * 60, 3)), 21, 72, HourWindow(9, 21)).single()
+
+        assertEquals(9 * 60, p.top)
+        assertEquals(9 * 60, p.touchTop)
+        assertEquals(72, p.touchBottom - p.touchTop)
+    }
+
+    @Test
+    fun `the axis labels run edge to edge, never midnight at the bottom`() {
+        assertEquals(listOf(9, 12, 15, 18, 21), hourLabels(use24Hour = false, window = HourWindow(9, 21)).map { it.first })
+        assertEquals(listOf(9, 12, 15, 18, 21), hourLabels(use24Hour = false, window = HourWindow(8, 24)).map { it.first })
     }
 }

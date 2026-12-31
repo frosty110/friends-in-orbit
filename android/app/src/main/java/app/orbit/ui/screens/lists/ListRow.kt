@@ -3,8 +3,6 @@ package app.orbit.ui.screens.lists
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -37,6 +33,8 @@ import app.orbit.ui.components.OrbitDropdownMenu
 import app.orbit.ui.components.OrbitMenuAction
 import app.orbit.ui.components.OrbitMenuTone
 import app.orbit.ui.components.PhIcon
+import app.orbit.ui.components.PressLength
+import app.orbit.ui.components.trackPressLength
 import app.orbit.ui.theme.OrbitTheme
 import app.orbit.ui.util.UiText
 import app.orbit.ui.util.asString
@@ -169,30 +167,6 @@ fun ListRow(
                 ),
             )
         }
-    }
-}
-
-/** How long the press in progress on a row has been held (LIST-34); 0 between presses. */
-internal class PressLength {
-    var heldMs: Long = 0L
-}
-
-/** Records into [press] how long the press in progress is held, without consuming anything; 0 once it ends. */
-internal suspend fun PointerInputScope.trackPressLength(press: PressLength) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        press.heldMs = 0L
-        while (true) {
-            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-            press.heldMs = change.uptimeMillis - down.uptimeMillis
-            if (!change.pressed) break
-        }
-        // The release's own Final pass, after the row's and the menu's
-        // clickables have read it in Main: forget the press, so a click that
-        // comes with no touch (TalkBack, a keyboard, Voice Access) is never
-        // judged by an earlier hold.
-        awaitPointerEvent(PointerEventPass.Final)
-        press.heldMs = 0L
     }
 }
 

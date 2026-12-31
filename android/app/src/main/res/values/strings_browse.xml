@@ -36,9 +36,9 @@
     <string name="browse_section_everyone_else">Everyone else</string>
     <string name="browse_section_paused">Paused</string>
     <string name="browse_section_ignored">Ignored</string>
-    <!-- The quiet line under the order: dragging changes it, but the rhythm moves people again.
+    <!-- The quiet line under the order: press and hold moves someone (or, let go, opens the quick actions), but the rhythm moves people again.
          "Later" and "Sooner" are the card's two buttons. -->
-    <string name="browse_sequence_footnote">Drag to change who comes up next. A call, Later or Sooner moves people again.</string>
+    <string name="browse_sequence_footnote">Press and hold someone to move them or open quick actions. A call, Later or Sooner moves people again.</string>
 
     <!-- When a person in the order comes up, at the start of their row's second line. Never a
          deadline word such as "due" (voice.md). -->
@@ -56,11 +56,6 @@
     <!-- At the start of the second line of the person the card is showing, in place of when they
          come up, when Browse is opened from the card: "On your card · Last call: 3 days ago". -->
     <string name="browse_row_on_your_card">On your card</string>
-    <!-- The drag handle on a row in the order, and its screen-reader actions. %1$s: the person's
-         name. Under the privacy curtain the handle says "Reorder" alone. "Move up" and "Move
-         down" are the Lists screen's words for the same thing. -->
-    <string name="browse_row_reorder">Reorder %1$s</string>
-    <string name="browse_row_reorder_unnamed">Reorder</string>
     <string name="browse_row_move_up">Move up</string>
     <string name="browse_row_move_down">Move down</string>
 
