@@ -24,8 +24,48 @@ import java.util.Locale
  * pinned by plain tests (WeekLayoutTest) rather than by pixels.
  */
 
-/** The chart's day, in minutes: midnight at the top edge to midnight at the bottom. */
+/** A whole day, in minutes. */
 internal const val DAY_MINUTES: Int = 24 * 60
+
+/**
+ * The hours the chart draws, [startHour] at the top edge to [endHour] at the
+ * bottom (HOME-16). A whole day was 960dp, so even a week of mornings and
+ * evenings was mostly scrolling past empty grid.
+ */
+@Immutable
+internal data class HourWindow(val startHour: Int, val endHour: Int) {
+    val hours: Int get() = endHour - startHour
+    val startMinute: Int get() = startHour * 60
+    val endMinute: Int get() = endHour * 60
+
+    companion object {
+        /** Midnight to midnight: the window [placeDay] and [hourLabels] assume unless told otherwise. */
+        val WHOLE_DAY = HourWindow(0, 24)
+    }
+}
+
+/**
+ * HOME-16: the hours one week's chart shows. Never less than 9am to 9pm, the
+ * waking hours most calls fall in, so a quiet or a busy week reads on the
+ * same frame; widened to the whole hour around the week's earliest start and
+ * latest end (a block's [minBlockMinutes] floor included), with
+ * [EDGE_MARGIN_MINUTES] of room so a block is never flush against an edge. A
+ * call at 6:40am opens the window at 6am; one that ends at 11:20pm closes it
+ * at midnight.
+ */
+internal fun weekWindow(page: WeekPage, minBlockMinutes: Int): HourWindow {
+    val calls = page.days.flatMap { it.calls }
+    if (calls.isEmpty()) return HourWindow(WINDOW_START_HOUR, WINDOW_END_HOUR)
+    val earliest = calls.minOf { it.minuteOfDay.coerceIn(0, DAY_MINUTES - 1) }
+    val latest = calls.maxOf { call ->
+        val start = call.minuteOfDay.coerceIn(0, DAY_MINUTES - 1)
+        start + maxOf((call.durationSeconds + 59) / 60, minBlockMinutes)
+    }
+    val start = minOf(WINDOW_START_HOUR, (earliest - EDGE_MARGIN_MINUTES).coerceAtLeast(0) / 60)
+    val endMinute = (latest + EDGE_MARGIN_MINUTES).coerceAtMost(DAY_MINUTES)
+    val end = maxOf(WINDOW_END_HOUR, (endMinute + 59) / 60)
+    return HourWindow(start, end)
+}
 
 /**
  * Every week of one list's calls, newest first: index 0 is the seven days
@@ -98,25 +138,30 @@ internal data class PlacedCall(
  *   calls that overlap one another, so a crowded evening does not narrow a
  *   quiet morning.
  *
- * Near midnight the block, and then its target, move up rather than run off
- * the bottom of the chart; that is the only case a block starts above its
- * time, by at most [minBlockMinutes].
+ * Near the bottom of the [window] (midnight on a whole day) the block, and
+ * then its target, move up rather than run off the chart; that is the only
+ * case a block starts above its time, by at most [minBlockMinutes]. Near the
+ * top a target moves down rather than poke above it. Minutes stay minutes of
+ * the day: the chart subtracts the window's start when it draws.
  */
 internal fun placeDay(
     calls: List<RhythmCall>,
     minBlockMinutes: Int,
     minTouchMinutes: Int,
+    window: HourWindow = HourWindow.WHOLE_DAY,
 ): List<PlacedCall> {
     class Span(val call: RhythmCall, val top: Int, val bottom: Int, val touchTop: Int, val touchBottom: Int)
 
+    val first = window.startMinute
+    val last = window.endMinute
     val spans = calls.map { call ->
-        val start = call.minuteOfDay.coerceIn(0, DAY_MINUTES - 1)
+        val start = call.minuteOfDay.coerceIn(first, last - 1)
         val length = ((call.durationSeconds + 59) / 60).coerceAtLeast(1)
-        val end = (start + length).coerceAtMost(DAY_MINUTES)
-        val top = start.coerceAtMost(DAY_MINUTES - minBlockMinutes)
+        val end = (start + length).coerceAtMost(last)
+        val top = start.coerceAtMost(last - minBlockMinutes)
         val bottom = maxOf(end, top + minBlockMinutes)
-        val touchLength = maxOf(bottom - top, minTouchMinutes)
-        val touchTop = ((top + bottom) / 2 - touchLength / 2).coerceIn(0, DAY_MINUTES - touchLength)
+        val touchLength = maxOf(bottom - top, minTouchMinutes).coerceAtMost(last - first)
+        val touchTop = ((top + bottom) / 2 - touchLength / 2).coerceIn(first, last - touchLength)
         Span(call, top, bottom, touchTop, touchTop + touchLength)
     }.sortedWith(compareBy({ it.touchTop }, { it.top }, { it.call.callEventId }))
 
@@ -205,14 +250,19 @@ internal fun weekRangeLabel(resources: Resources, firstDay: LocalDate, lastDay: 
 }
 
 /**
- * The time axis's labels: every three hours from 3am to 9pm, in the phone's
- * clock style through the app's one clock formatter ("3am", "12pm" on a
- * 12-hour phone, "03:00", "15:00" on a 24-hour one), so the axis reads like
- * every time beside it. Hour lines run every hour; the first below the top
- * edge is 1am, which is what the owner asked for at the top.
+ * The time axis's labels: every three hours in the [window], its edges
+ * included (the chart sets a label on the top edge below its line, not
+ * above), never midnight at the bottom, in the
+ * phone's clock style through the app's one clock formatter ("3am", "12pm" on
+ * a 12-hour phone, "03:00", "15:00" on a 24-hour one), so the axis reads like
+ * every time beside it. Hour lines run every hour.
  */
-internal fun hourLabels(use24Hour: Boolean): List<Pair<Int, String>> =
-    LABELLED_HOURS.map { hour -> hour to formatClockTime(LocalTime.of(hour, 0), use24Hour) }
+internal fun hourLabels(use24Hour: Boolean, window: HourWindow = HourWindow.WHOLE_DAY): List<Pair<Int, String>> =
+    (window.startHour..window.endHour.coerceAtMost(23))
+        .filter { it % 3 == 0 }
+        .map { hour -> hour to formatClockTime(LocalTime.of(hour, 0), use24Hour) }
 
-private val LABELLED_HOURS = listOf(3, 6, 9, 12, 15, 18, 21)
 private const val DAYS_IN_WEEK = 7
+private const val WINDOW_START_HOUR = 9
+private const val WINDOW_END_HOUR = 21
+private const val EDGE_MARGIN_MINUTES = 15

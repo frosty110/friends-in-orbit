@@ -113,7 +113,7 @@
     <string name="home_rhythm_see_whole_week">See the whole week</string>
 
     <!-- The Week screen: one list's calls as a calendar of seven days, each day a column
-         on a time axis from midnight at the top to midnight at the bottom. -->
+         on a time axis over only the hours its calls fall in, 9am to 9pm at least (HOME-16). -->
     <!-- The heading over the seven days ending today, the same days as the strip on Home. -->
     <string name="home_week_this_week">This week</string>
     <!-- The heading over an earlier week. %1$s: its first day, %2$s: its last day

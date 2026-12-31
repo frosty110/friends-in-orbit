@@ -60,7 +60,8 @@ data class WeekPage(
 
     /**
      * The earliest start time in the week, as a minute of the day, or null
-     * for a quiet week. The chart opens scrolled to it (8am when null).
+     * for a quiet week. When the week's hours are taller than the screen,
+     * the chart opens scrolled to it (HOME-16).
      */
     val earliestMinute: Int? = days.flatMap { it.calls }.minOfOrNull { it.minuteOfDay }
 }

@@ -168,6 +168,32 @@ class WeekContentTest {
         compose.onNodeWithContentDescription(expected).assert(hasNoClickAction())
     }
 
+    // HOME-16: a daytime week draws 9am to 10pm (the 8:30pm call ends at
+    // 9pm, and the window keeps 15 minutes past it), stretched to fill the
+    // screen, so a 9:30am and an 8:30pm call are both on it, further apart
+    // than 40dp an hour would put them, with no scroll.
+    @Test
+    fun a_daytime_week_fills_the_screen_and_needs_no_scroll() {
+        val day = WeekPage(
+            firstDay = today.minusDays(6),
+            days = listOf(
+                RhythmDay(listOf(call(11L, 1L, "Kai Mensah", 9, 30, 30, CallDirection.OUTGOING))),
+                RhythmDay(listOf(call(12L, 2L, "Mara Ellis", 20, 30, 30, CallDirection.INCOMING))),
+            ) + List(5) { RhythmDay(emptyList()) },
+        )
+        setWeek(ready.copy(weeks = listOf(day)))
+
+        val morning = compose.onNodeWithTag(weekCallTag(11L), useUnmergedTree = true)
+        val evening = compose.onNodeWithTag(weekCallTag(12L), useUnmergedTree = true)
+        morning.assertIsDisplayed()
+        evening.assertIsDisplayed()
+        val apart = (evening.fetchSemanticsNode().boundsInRoot.top - morning.fetchSemanticsNode().boundsInRoot.top) /
+            compose.density.density
+        assertTrue(apart > 11 * 40f + 10f, "11 hours apart drew ${apart}dp: the hours did not stretch")
+        val bottom = evening.fetchSemanticsNode().boundsInRoot.bottom / compose.density.density
+        assertTrue(bottom <= 891f, "the 8:30pm call sits on the screen, at ${bottom}dp")
+    }
+
     @Test
     fun a_three_minute_call_keeps_a_48dp_target_that_opens_the_person() {
         setWeek()

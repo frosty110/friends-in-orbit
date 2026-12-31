@@ -99,7 +99,9 @@ import kotlinx.coroutines.launch
 
 /**
  * HOME-13: the Week screen. One list's calls as a week of seven day columns
- * on a time axis that runs down the page from midnight to midnight, each call
+ * on a time axis that runs down the page over only the hours its calls fall
+ * in, 9am to 9pm at least, filling the screen when they fit (HOME-16; midnight
+ * to midnight until 2026-12-31), each call
  * a block at its start time, as tall as it lasted, filled with the person's
  * colour and wearing the strip's direction mark. The owner asked for "a
  * bigger chart of who I was calling on specific days ... almost like a daily
@@ -407,12 +409,21 @@ private fun WeekChart(
                 )
             }
         }
-        Box(Modifier.fillMaxSize()) {
-            // Opens on the week's earliest call, a little above it so the
-            // block is not flush under the day heads; 8am for a quiet week.
-            val startMinute = ((week.earliestMinute ?: QUIET_WEEK_START_MINUTE) - SCROLL_MARGIN_MINUTES)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // HOME-16: only the hours this week's calls fall in, 9am to 9pm
+            // at least. The window is judged at the base scale's block floor,
+            // which is never smaller than a stretched scale's, so it holds.
+            val baseMinBlock = ceil(BLOCK_MIN / HOUR_HEIGHT * 60f).toInt()
+            val window = remember(week, baseMinBlock) { weekWindow(week, baseMinBlock) }
+            val bottomRoom = OrbitTheme.spacing.x6
+            // The hours fill the space there is, so a week that fits ends at
+            // the bottom of the screen; one that does not scrolls at 40dp an hour.
+            val hourHeight = maxOf(HOUR_HEIGHT, (maxHeight - bottomRoom) / window.hours)
+            // Opens on the week's earliest call, a little above it, when the
+            // window is taller than the screen.
+            val startMinute = ((week.earliestMinute ?: window.startMinute) - SCROLL_MARGIN_MINUTES - window.startMinute)
                 .coerceAtLeast(0)
-            val startPx = with(LocalDensity.current) { (HOUR_HEIGHT * (startMinute / 60f)).roundToPx() }
+            val startPx = with(LocalDensity.current) { (hourHeight * (startMinute / 60f)).roundToPx() }
             val scroll = rememberScrollState(initial = startPx)
             Column(
                 Modifier
@@ -423,15 +434,17 @@ private fun WeekChart(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = side)
-                        .height(HOUR_HEIGHT * HOURS_IN_DAY),
+                        .height(hourHeight * window.hours),
                 ) {
-                    HourGrid(use24Hour = use24Hour, modifier = Modifier.matchParentSize())
+                    HourGrid(use24Hour = use24Hour, window = window, modifier = Modifier.matchParentSize())
                     Row(Modifier.fillMaxSize()) {
                         week.days.forEachIndexed { i, day ->
                             val date = week.firstDay.plusDays(i.toLong())
                             DayColumn(
                                 day = day,
                                 curtain = curtain,
+                                window = window,
+                                hourHeight = hourHeight,
                                 onOpenDay = { onOpenDay(date) },
                                 onOpenContact = onOpenContact,
                                 modifier = Modifier
@@ -441,7 +454,7 @@ private fun WeekChart(
                         }
                     }
                 }
-                Spacer(Modifier.height(OrbitTheme.spacing.x6))
+                Spacer(Modifier.height(bottomRoom))
             }
             if (week.isEmpty) {
                 // Over the empty grid, not in place of it: the week still
@@ -517,27 +530,28 @@ private fun DayHead(
 }
 
 /**
- * The hour lines, every hour from the top edge (midnight) to the bottom
- * (midnight), the three-hourly ones a step stronger, the day boundaries as
+ * The hour lines, every hour from the [window]'s top edge to its bottom, the
+ * three-hourly ones (3am, 6am, ...) a step stronger, the day boundaries as
  * faint verticals; and the labels every three hours, each sitting just above
- * its line at the start edge ([hourLabels]). Decorative to TalkBack: the day
+ * its line at the start edge, or just below it on the top edge ([hourLabels]). Decorative to TalkBack: the day
  * heads say every time.
  */
 @Composable
-private fun HourGrid(use24Hour: Boolean, modifier: Modifier = Modifier) {
+private fun HourGrid(use24Hour: Boolean, window: HourWindow, modifier: Modifier = Modifier) {
     val soft = OrbitTheme.colors.lineSoft
     val strong = OrbitTheme.colors.line
-    val labels = remember(use24Hour) { hourLabels(use24Hour) }
+    val labels = remember(use24Hour, window) { hourLabels(use24Hour, window) }
     val labelStyle = OrbitTheme.type.timelineAxis.copy(color = OrbitTheme.colors.fgSubtle)
     val labelInset = OrbitTheme.spacing.x1
     val labelGap = OrbitTheme.spacing.hair
     Box(
         modifier.drawBehind {
             val stroke = GRID_STROKE.toPx()
-            val hour = size.height / HOURS_IN_DAY
-            for (h in 0..HOURS_IN_DAY) {
+            val hour = size.height / window.hours
+            for (h in 0..window.hours) {
                 val y = (h * hour).coerceIn(stroke / 2, size.height - stroke / 2)
-                drawLine(if (h % 3 == 0) strong else soft, Offset(0f, y), Offset(size.width, y), stroke)
+                val strongLine = (window.startHour + h) % 3 == 0
+                drawLine(if (strongLine) strong else soft, Offset(0f, y), Offset(size.width, y), stroke)
             }
             val dayWidth = size.width / DAYS_PER_PAGE
             for (d in 1 until DAYS_PER_PAGE) {
@@ -552,12 +566,15 @@ private fun HourGrid(use24Hour: Boolean, modifier: Modifier = Modifier) {
                 .matchParentSize()
                 .clearAndSetSemantics { },
         ) { measurables, constraints ->
-            val hourPx = constraints.maxHeight.toFloat() / HOURS_IN_DAY
+            val hourPx = constraints.maxHeight.toFloat() / window.hours
             val placeables = measurables.map { it.measure(Constraints()) }
             layout(constraints.maxWidth, constraints.maxHeight) {
                 placeables.forEachIndexed { i, label ->
-                    val lineY = (labels[i].first * hourPx).roundToInt()
-                    label.placeRelative(labelInset.roundToPx(), lineY - label.height - labelGap.roundToPx())
+                    val lineY = ((labels[i].first - window.startHour) * hourPx).roundToInt()
+                    // Above its line, except on the top edge, where above
+                    // would be outside the chart: there it hangs just below.
+                    val y = if (lineY == 0) labelGap.roundToPx() else lineY - label.height - labelGap.roundToPx()
+                    label.placeRelative(labelInset.roundToPx(), y)
                 }
             }
         }
@@ -576,15 +593,18 @@ private fun HourGrid(use24Hour: Boolean, modifier: Modifier = Modifier) {
 private fun DayColumn(
     day: RhythmDay,
     curtain: Boolean,
+    window: HourWindow,
+    hourHeight: Dp,
     onOpenDay: () -> Unit,
     onOpenContact: (contactId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tapMin = OrbitTheme.spacing.tapMin
-    // 48dp in minutes at this scale (72), and the strip's 14dp bar floor (21).
-    val minTouch = ceil(tapMin / HOUR_HEIGHT * 60f).toInt()
-    val minBlock = ceil(BLOCK_MIN / HOUR_HEIGHT * 60f).toInt()
-    val placed = remember(day, minTouch, minBlock) { placeDay(day.calls, minBlock, minTouch) }
+    // 48dp in minutes at this scale (72 at 40dp an hour), and the strip's
+    // 14dp bar floor (21 at 40dp an hour).
+    val minTouch = ceil(tapMin / hourHeight * 60f).toInt()
+    val minBlock = ceil(BLOCK_MIN / hourHeight * 60f).toInt()
+    val placed = remember(day, minTouch, minBlock, window) { placeDay(day.calls, minBlock, minTouch, window) }
     val gap = OrbitTheme.spacing.hair
     BoxWithConstraints(
         modifier.then(
@@ -603,10 +623,11 @@ private fun DayColumn(
             CallBlock(
                 placed = p,
                 curtain = curtain,
+                hourHeight = hourHeight,
                 onClick = { onOpenContact(p.call.contactId) },
                 modifier = Modifier
-                    .offset(x = (laneWidth + gap) * p.lane, y = HOUR_HEIGHT * (p.touchTop / 60f))
-                    .size(width = laneWidth, height = HOUR_HEIGHT * ((p.touchBottom - p.touchTop) / 60f)),
+                    .offset(x = (laneWidth + gap) * p.lane, y = hourHeight * ((p.touchTop - window.startMinute) / 60f))
+                    .size(width = laneWidth, height = hourHeight * ((p.touchBottom - p.touchTop) / 60f)),
             )
         }
     }
@@ -625,6 +646,7 @@ private fun DayColumn(
 private fun CallBlock(
     placed: PlacedCall,
     curtain: Boolean,
+    hourHeight: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -637,10 +659,10 @@ private fun CallBlock(
     ) {
         Box(
             Modifier
-                .offset(y = HOUR_HEIGHT * ((placed.top - placed.touchTop) / 60f))
+                .offset(y = hourHeight * ((placed.top - placed.touchTop) / 60f))
                 .padding(horizontal = OrbitTheme.spacing.hair)
                 .fillMaxWidth()
-                .height(HOUR_HEIGHT * ((placed.bottom - placed.top) / 60f))
+                .height(hourHeight * ((placed.bottom - placed.top) / 60f))
                 .directionMark(
                     rim = directionColor(call.direction),
                     separator = OrbitTheme.colors.directionSeparator,
@@ -690,10 +712,10 @@ private fun sideMargin(): Dp =
 /** A block's touch target in tests: its semantics are cleared, so it is found by tag. Not copy. */
 internal fun weekCallTag(callEventId: Long): String = "week-call-$callEventId"
 
-// About 40dp an hour, as the owner's "tall enough to read" was sized: a
-// 14-minute call is about 9dp, an hour 40dp, the day 960dp.
+// At least 40dp an hour, as the owner's "tall enough to read" was sized: a
+// 14-minute call is about 9dp, an hour 40dp, 9am to 9pm 480dp. The chart
+// stretches the hours to fill the screen when its window fits.
 private val HOUR_HEIGHT: Dp = 40.dp
-private const val HOURS_IN_DAY = 24
 private const val DAYS_PER_PAGE = 7
 
 // The strip's bar floor (RHYTHM_BAR_MIN): 3dp of rim and 1.5dp of ring top
@@ -701,7 +723,6 @@ private const val DAYS_PER_PAGE = 7
 private val BLOCK_MIN: Dp = 14.dp
 private val BLOCK_CORNER: Dp = 6.dp
 private val GRID_STROKE: Dp = 1.dp
-private const val QUIET_WEEK_START_MINUTE = 8 * 60
 private const val SCROLL_MARGIN_MINUTES = 30
 
 // ---- Previews (THEME-05: one per state) ----

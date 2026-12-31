@@ -3,8 +3,8 @@ package app.orbit.ui.screens.browse
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Resources
-import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,10 +27,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Text
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -44,11 +44,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -84,7 +88,9 @@ import app.orbit.ui.components.OrbitScreenMessage
 import app.orbit.ui.components.OrbitSearchField
 import app.orbit.ui.components.OrbitSnackbarHost
 import app.orbit.ui.components.PauseDurationSheet
+import app.orbit.ui.components.PressLength
 import app.orbit.ui.components.SectionLabel
+import app.orbit.ui.components.trackPressLength
 import app.orbit.ui.screens.picker.SnackbarEvent
 import app.orbit.ui.theme.OrbitMotion
 import app.orbit.ui.theme.OrbitTheme
@@ -117,7 +123,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  *            then "Everyone else" (people the rule cannot place), "Paused"
  *            (with until when) and "Ignored". Groups keep their order through
  *            search and the filters.
- * BROWSE-08: a drag handle on each sequence row (not while selecting), with
+ * BROWSE-08: press and hold a sequence row to drag it (not while selecting;
+ *            let go where it is for its quick actions), with
  *            TalkBack's "Move up" and "Move down"; a drop is one write with
  *            Undo, and one quiet line under the sequence says it is not
  *            permanent.
@@ -659,10 +666,9 @@ private fun BrowseSectionLabel(text: String) {
         text = text,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = OrbitTheme.spacing.x5,
-                vertical = OrbitTheme.spacing.x3
-            )
+            // No side inset: the rows sit edge to edge in the list's margin
+            // (BROWSE-08), and a heading lines up with them.
+            .padding(vertical = OrbitTheme.spacing.x3)
     )
 }
 
@@ -743,7 +749,7 @@ private fun browseItems(state: BrowseUiState.Ready, sequence: List<Contact>, sho
 /**
  * BROWSE-08: the order under the finger, by row id, from the start of a drag
  * until the drop has been answered. The drag follows the Lists screen
- * (sh.calvin.reorderable, a handle per row), with one difference: Lists writes
+ * (sh.calvin.reorderable, press and hold on the row), with one difference: Lists writes
  * on every swap, while here a drop is one write and one snackbar with Undo, so
  * the order is held here until then. Gesture state with one owner, the screen
  * (rules.md Code 7): [start] and the library's moves set it, [stop] ends the
@@ -791,7 +797,8 @@ private fun BrowseReadyList(
     scrolledToCard: Boolean,
     onScrolledToCard: () -> Unit
 ) {
-    val curtain = LocalPrivacyCurtain.current
+    val haptic = LocalHapticFeedback.current
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val lazyListState = rememberLazyListState()
     val stateSequence = state.contacts.filter { state.queuePositions[it.id] != null }
     val canReorder = !state.isMultiSelect && stateSequence.size > 1
@@ -859,20 +866,41 @@ private fun BrowseReadyList(
                     val entityId = contact.id.removePrefix("c-").toLongOrNull()
                     if (item.inSequence && canReorder && entityId != null) {
                         ReorderableItem(reorderState, key = contact.id) { isDragging ->
-                            // PRIV-03: "Reorder" alone under the curtain, never the name.
-                            val handleLabel = if (curtain) {
-                                stringResource(R.string.browse_row_reorder_unnamed)
-                            } else {
-                                stringResource(R.string.browse_row_reorder, contact.name)
-                            }
                             val index = sequence.indexOfFirst { it.id == contact.id }
                             val idAt = { i: Int -> sequence.getOrNull(i)?.id?.removePrefix("c-")?.toLongOrNull() }
+                            val press = remember { PressLength() }
                             val reorder = RowReorder(
-                                handle = Modifier.draggableHandle(
-                                    onDragStarted = { drag.start(sequence.map { it.id }) },
+                                press = press,
+                                // BROWSE-08: press and hold anywhere on the row
+                                // lifts it (the haptic says so); move to drop
+                                // it elsewhere, or let go where it is for the
+                                // quick actions a long press always opened
+                                // (BROWSE-04).
+                                handle = Modifier.longPressDraggableHandle(
+                                    onDragStarted = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        drag.start(sequence.map { it.id })
+                                    },
                                     onDragStopped = {
+                                        // A move is the finger past touch slop
+                                        // (a drop, a drag brought back, or the
+                                        // first row pushed up), never a swap
+                                        // alone: a still hold at the list's
+                                        // edge auto-scrolls and swaps rows
+                                        // under the finger, and that hold
+                                        // asked for the menu, so its held
+                                        // order is dropped. The menu is only
+                                        // for a hold let go where it is (the
+                                        // library reports that as a cancel, as
+                                        // the row's click took the lift), never
+                                        // a hold the system cancelled or a row
+                                        // that left the order under it.
+                                        val moved = press.travelledPx > touchSlop
                                         val order = drag.stop()
-                                        if (order == null || order == stateOrder) {
+                                        if (!moved) {
+                                            drag.release()
+                                            if (press.released) actions.onOpenMenu(entityId)
+                                        } else if (order == null || order == stateOrder) {
                                             drag.release()
                                         } else {
                                             val at = order.indexOf(contact.id)
@@ -881,7 +909,6 @@ private fun BrowseReadyList(
                                         }
                                     }
                                 ),
-                                handleLabel = handleLabel,
                                 moveUpLabel = moveUpLabel,
                                 moveDownLabel = moveDownLabel,
                                 // Up: follow the row two above (or go first);
@@ -897,9 +924,10 @@ private fun BrowseReadyList(
                             PersonRowWithDivider(contact, state, actions, leadingCell = true, reorder = reorder)
                         }
                     } else {
-                        // Every row keeps the draggable rows' leading cell while
-                        // any row can move, so the avatars line up.
-                        PersonRowWithDivider(contact, state, actions, leadingCell = canReorder, reorder = null)
+                        // Every row sits edge to edge like the moving rows, in
+                        // every mode, so the avatars line up and nothing jumps
+                        // when Select starts.
+                        PersonRowWithDivider(contact, state, actions, leadingCell = true, reorder = null)
                     }
                 }
             }
@@ -909,8 +937,8 @@ private fun BrowseReadyList(
 
 /** What a sequence row needs to move (BROWSE-08); null on rows that cannot. */
 private class RowReorder(
+    val press: PressLength,
     val handle: Modifier,
-    val handleLabel: String,
     val moveUpLabel: String,
     val moveDownLabel: String,
     val onMoveUp: (() -> Unit)?,
@@ -957,7 +985,7 @@ private fun BrowseSequenceFootnote() {
         color = OrbitTheme.colors.fgMuted,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = OrbitTheme.spacing.x5, vertical = OrbitTheme.spacing.x3)
+            .padding(vertical = OrbitTheme.spacing.x3)
     )
 }
 
@@ -966,7 +994,10 @@ private fun BrowseSequenceFootnote() {
  *
  * The combinedClickable chain is identical in both modes; the differences
  * live inside the lambdas. Outside multi-select, tap opens the contact and
- * long-press opens the quick actions (BROWSE-04), with a haptic. In
+ * long-press opens the quick actions (BROWSE-04), with a haptic. A row in the
+ * order hands its long press to the drag instead (BROWSE-08): the hold lifts
+ * it, and let go where it is opens the quick actions, so combinedClickable
+ * has no onLongClick there and the semantics carry TalkBack's. In
  * multi-select, tap toggles the row, long-press does nothing, and the row is a
  * checkbox for TalkBack ("Alex, checkbox, checked"), drawn with
  * [OrbitCheckbox]. The dial button is hidden there instead of sitting inert.
@@ -991,6 +1022,28 @@ private fun BrowsePersonRow(
         val phone = contact.phone
         if (phone.isNotBlank()) context.dialPhoneNumber(phone)
     }
+    val openQuickActions = {
+        // LOW polish: surface a snackbar when the row's UI id
+        // ("c-<long>") fails to parse, so the long-press isn't a
+        // silent no-op. Multi-select long-press stays inert.
+        if (!isMultiSelect) {
+            if (entityId != null) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                actions.onOpenMenu(entityId)
+            } else {
+                actions.onContactIdParseFail()
+            }
+        }
+    }
+    val quickActionsLabel = stringResource(R.string.browse_row_quick_actions)
+    // BROWSE-08: a row that moves takes press and hold for the drag (which
+    // opens the quick actions itself when let go without moving), so its
+    // click must refuse a press held that long: `combinedClickable` with no
+    // long click fires on release however long the press (Lists' LIST-34).
+    val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    // A moving row's press, shared with the drag, which reads how far it
+    // went; a row that cannot move has none to guard.
+    val press = reorder?.press
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -998,25 +1051,27 @@ private fun BrowsePersonRow(
             .background(
                 if (isMultiSelect && isSelected) OrbitTheme.colors.accentTint else Color.Transparent
             )
+            .then(
+                if (reorder != null) {
+                    reorder.handle
+                        .onGloballyPositioned { reorder.press.coordinates = it }
+                        .pointerInput(reorder.press) { trackPressLength(reorder.press) }
+                        // TalkBack's long press still opens the quick actions:
+                        // the drag is a touch gesture and adds no action.
+                        .semantics { onLongClick(label = quickActionsLabel) { openQuickActions(); true } }
+                } else {
+                    Modifier
+                }
+            )
             .combinedClickable(
-                onLongClick = {
-                    // LOW polish: surface a snackbar when the row's UI id
-                    // ("c-<long>") fails to parse, so the long-press isn't a
-                    // silent no-op. Multi-select long-press stays inert.
-                    if (!isMultiSelect) {
-                        if (entityId != null) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            actions.onOpenMenu(entityId)
-                        } else {
-                            actions.onContactIdParseFail()
-                        }
-                    }
-                },
-                onLongClickLabel = if (isMultiSelect) null else stringResource(R.string.browse_row_quick_actions),
+                onLongClick = if (reorder == null) openQuickActions else null,
+                onLongClickLabel = if (isMultiSelect || reorder != null) null else quickActionsLabel,
                 onClickLabel = if (isMultiSelect) null else stringResource(R.string.browse_row_open_details),
                 role = if (isMultiSelect) Role.Checkbox else null,
                 onClick = {
-                    if (isMultiSelect) {
+                    if (press != null && press.heldMs >= longPressMs) {
+                        // The hold was the drag's.
+                    } else if (isMultiSelect) {
                         if (entityId != null) {
                             actions.onToggleSelect(entityId)
                         } else {
@@ -1040,7 +1095,10 @@ private fun BrowsePersonRow(
         BrowseRow(
             contact = contact,
             onTap = null, // the parent combinedClickable owns tap + long-press
-            onDial = dial,
+            // The drag covers the dial too: a hold on it lifts the row and
+            // must not also call (Lists' menu dots, LIST-34). TalkBack's
+            // "Call" has no touch, so its press reads 0 and goes through.
+            onDial = { if (press == null || press.heldMs < longPressMs) dial() },
             showDial = !isMultiSelect,
             modifier = Modifier.weight(1f),
             // 2026-06-09 #19: a paused or ignored row reads muted. The status
@@ -1056,10 +1114,8 @@ private fun BrowsePersonRow(
             // ViewModel words in place of when (its one owner).
             whenLabel = (state.whenLabels[contact.id] ?: state.untilLabels[contact.id])?.asString(),
             leadingCell = leadingCell,
-            dragHandle = reorder?.handle,
-            dragHandleLabel = reorder?.handleLabel,
             // BROWSE-08: TalkBack moves a row with "Move up" and "Move down"
-            // (the handle is a gesture). In the row's own action list, after
+            // (press and hold is a gesture). In the row's own action list, after
             // "Call": set on this Row instead, they replaced "Call {name}" in
             // the merged node (BrowseSequenceContentTest caught it).
             extraActions = if (reorder == null) {
@@ -1231,7 +1287,8 @@ internal fun BrowsePreviewHost(
     listType: ListType = ListType.STATIC,
     onReorder: (contactId: Long, placeAfter: Long?, name: String) -> Unit = { _, _, _ -> },
     snackbarEvents: SharedFlow<SnackbarEvent> = MutableSharedFlow<SnackbarEvent>().asSharedFlow(),
-    onUndo: (token: Long) -> Unit = {}
+    onUndo: (token: Long) -> Unit = {},
+    onOpenContact: (contactId: String) -> Unit = {}
 ) {
     OrbitTheme {
         BrowseContent(
@@ -1247,7 +1304,7 @@ internal fun BrowsePreviewHost(
             onClearFilters = {},
             onRetry = {},
             onBack = {},
-            onOpenContact = {},
+            onOpenContact = onOpenContact,
             onAddContacts = {},
             onOpenSettings = {},
             onEnterMultiSelect = {},
@@ -1271,7 +1328,7 @@ internal fun BrowsePreviewHost(
     }
 }
 
-/** BROWSE-07/08/09: the sequence with when, its handles and footnote, the groups, the card's person. */
+/** BROWSE-07/08/09: the sequence with when, its footnote, the groups, the card's person. */
 @PreviewLightDark
 @PreviewFontScale
 @Composable

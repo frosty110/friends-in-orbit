@@ -10,12 +10,15 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.orbit.R
 import app.orbit.data.Contact
@@ -30,15 +33,18 @@ import kotlinx.coroutines.flow.SharedFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /**
  * What Browse's sequence owes a reader, from the semantics tree on the JVM
  * (the BrowseErrorShellTest convention), through the gallery's host:
- * BROWSE-07's when labels and groups, BROWSE-08's handle ("Reorder {name}",
- * "Reorder" under the curtain) and TalkBack's "Move up" / "Move down" with
- * what each one asks for, none of it on paused or ignored rows or while
- * selecting, a drag by the handle and a failed drop put back, a newer
+ * BROWSE-07's when labels and groups, BROWSE-08's press and hold (a hold let
+ * go where it is opens the quick actions, never the person; no handle since
+ * 2026-12-31) and TalkBack's "Move up" / "Move down" with what each one asks
+ * for, none of it on paused or ignored rows or while selecting, a drag from
+ * the row and a failed drop put back, a newer
  * drop's snackbar replacing the one on screen with an Undo bound to its own
  * drop (MOVE-07), and BROWSE-09's "On your card", scrolled into view. Since
  * 2026-10-08 (rules.md Design 9) also what is no longer there: no word beside
@@ -88,6 +94,7 @@ class BrowseSequenceContentTest {
     )
 
     private val reorders = mutableListOf<Triple<Long, Long?, String>>()
+    private val opened = mutableListOf<String>()
 
     private fun show(
         state: BrowseUiState.Ready,
@@ -101,7 +108,8 @@ class BrowseSequenceContentTest {
                     state,
                     onReorder = { id, after, name -> reorders += Triple(id, after, name) },
                     snackbarEvents = snackbarEvents,
-                    onUndo = onUndo
+                    onUndo = onUndo,
+                    onOpenContact = { opened += it }
                 )
             }
         }
@@ -130,7 +138,7 @@ class BrowseSequenceContentTest {
         compose.onNodeWithText("Tomorrow · Never called").assertIsDisplayed()
         compose.onNodeWithText("In 2 weeks · Never called").assertIsDisplayed()
         compose.onNodeWithText(
-            "Drag to change who comes up next. A call, Later or Sooner moves people again."
+            "Press and hold someone to move them or open quick actions. A call, Later or Sooner moves people again."
         )
             .assertIsDisplayed()
         // The headings, and only the headings: since 2026-10-08 no word sits
@@ -147,16 +155,119 @@ class BrowseSequenceContentTest {
     }
 
     @Test
-    fun each_row_in_the_sequence_has_a_named_handle_and_paused_and_ignored_rows_have_none() {
+    fun no_row_draws_a_handle_and_paused_and_ignored_rows_have_no_moves() {
         show(sequence)
 
-        compose.onNodeWithContentDescription("Reorder Avery Quinn").assertExists()
-        compose.onNodeWithContentDescription("Reorder Sam Patel").assertExists()
-        compose.onNodeWithContentDescription("Reorder Jordan Lee").assertExists()
-        compose.onNodeWithContentDescription("Reorder Priya Anand").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Reorder Kai Moreno").assertDoesNotExist()
+        compose.onAllNodes(hasContentDescription("Reorder", substring = true), useUnmergedTree = true)
+            .assertCountEquals(0)
         assertEquals(listOf("Call Priya"), actionsOn("Priya Anand"))
         assertEquals(listOf("Call Kai"), actionsOn("Kai Moreno"))
+    }
+
+    // BROWSE-08 with BROWSE-04: press and hold lifts a row; let go where it
+    // is, and it is the quick actions a long press always opened, never a tap
+    // that opens the person (a hold on Lists did that, LIST-34).
+    @Test
+    fun a_hold_let_go_where_it_is_opens_the_quick_actions_not_the_person() {
+        show(sequence)
+
+        compose.onNodeWithText("Sam Patel").performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Select").assertIsDisplayed()
+        assertEquals(emptyList(), opened)
+        assertEquals(emptyList(), reorders, "a hold is not a move")
+    }
+
+    // A hold that moved is a drag, even if it swapped no one: dragged a
+    // little and brought back, or the first row pushed up where nothing is.
+    @Test
+    fun a_hold_that_moved_but_swapped_no_one_opens_nothing() {
+        show(sequence)
+
+        compose.onNodeWithText("Sam Patel").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(4) { moveBy(Offset(0f, height / 10f)) }
+            repeat(4) { moveBy(Offset(0f, -height / 10f)) }
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Avery Quinn").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(6) { moveBy(Offset(0f, -height / 6f)) }
+            up()
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Select").assertDoesNotExist()
+        assertEquals(emptyList(), opened)
+        assertEquals(emptyList(), reorders)
+    }
+
+    // The drag covers the dial button too: a hold on it lifts the row and
+    // opens the quick actions, and must not also call.
+    @Test
+    fun a_hold_on_the_dial_button_does_not_call() {
+        show(sequence)
+
+        compose.onNodeWithContentDescription("Call Sam", useUnmergedTree = true).performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Select").assertIsDisplayed()
+        assertEquals(0, ShadowToast.shownToastCount(), "no dialer resolves here, so a call shows its toast")
+        assertEquals(null, shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity)
+    }
+
+    // A hold the system cancels (the screen turning off) was never let go:
+    // no quick actions open behind the user's back.
+    @Test
+    fun a_cancelled_hold_opens_nothing() {
+        show(sequence)
+
+        compose.onNodeWithText("Sam Patel").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            cancel()
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Select").assertDoesNotExist()
+        assertEquals(emptyList(), opened)
+    }
+
+    // PRIV-03: under the curtain no row carries a name, in text or to TalkBack.
+    @Test
+    fun under_the_curtain_no_row_is_named() {
+        show(sequence, curtain = true)
+
+        compose.onAllNodes(hasText("Avery", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription("Avery", substring = true), useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun a_tap_still_opens_the_person_and_talkbacks_long_press_the_quick_actions() {
+        show(sequence)
+
+        compose.onNodeWithText("Sam Patel").performClick()
+        assertEquals(listOf("c-2"), opened)
+
+        compose.onNodeWithText("Jordan Lee").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Select").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_paused_rows_long_press_still_opens_its_quick_actions() {
+        show(sequence)
+
+        compose.onNodeWithText("Priya Anand").performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Unpause").assertIsDisplayed()
+        assertEquals(emptyList(), opened)
     }
 
     @Test
@@ -190,9 +301,10 @@ class BrowseSequenceContentTest {
         show(sequence, snackbarEvents = answers)
         fun top(name: String) = compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.top
 
-        // Drag Jordan (third) by the handle, in small steps, past Avery.
-        compose.onNodeWithContentDescription("Reorder Jordan Lee", useUnmergedTree = true).performTouchInput {
+        // Press and hold Jordan (third), then move in small steps past Avery.
+        compose.onNodeWithText("Jordan Lee").performTouchInput {
             down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
             repeat(30) { moveBy(Offset(0f, -height / 6f)) }
             up()
         }
@@ -248,25 +360,15 @@ class BrowseSequenceContentTest {
     fun while_selecting_no_row_moves() {
         show(sequence.copy(isMultiSelect = true))
 
-        compose.onAllNodes(hasContentDescription("Reorder", substring = true)).assertCountEquals(0)
         assertEquals(
             emptyList(),
             actionsOn("Sam Patel"),
             "a selecting row is a checkbox, with no dial and no moves"
         )
         compose.onNodeWithText(
-            "Drag to change who comes up next. A call, Later or Sooner moves people again."
+            "Press and hold someone to move them or open quick actions. A call, Later or Sooner moves people again."
         )
             .assertDoesNotExist()
-    }
-
-    @Test
-    fun under_the_curtain_the_handle_says_reorder_alone() {
-        show(sequence, curtain = true)
-
-        compose.onAllNodesWithContentDescription("Reorder").assertCountEquals(3)
-        compose.onNodeWithContentDescription("Reorder Avery Quinn").assertDoesNotExist()
-        compose.onNodeWithText("Avery Quinn").assertDoesNotExist()
     }
 
     /**
