@@ -22,6 +22,7 @@ struct ContactDetailView: View {
         return List {
             Section {
                 VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                    Avatar(name: contact.displayName, size: 72)
                     Text(contact.displayName)
                         .font(OrbitTheme.Typography.contactName)
                         .foregroundStyle(OrbitTheme.Colors.foreground)

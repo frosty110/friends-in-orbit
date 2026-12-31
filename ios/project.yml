@@ -65,6 +65,7 @@ targets:
       - path: OrbitWidget
       # The widget draws with the app's tokens (Design 1).
       - path: Orbit/UI/Theme/OrbitTheme.swift
+      - path: Orbit/UI/Theme/Avatar.swift
     dependencies:
       - package: OrbitCore
     info:

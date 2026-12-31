@@ -55,12 +55,13 @@ private struct BrowseRow: View {
     let now: Date
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: OrbitTheme.Spacing.s3) {
+        HStack(alignment: .center, spacing: OrbitTheme.Spacing.s3) {
             Text("\(number)")
                 .font(OrbitTheme.Typography.meta)
                 .foregroundStyle(OrbitTheme.Colors.foregroundSubtle)
                 .monospacedDigit()
                 .accessibilityHidden(true)
+            Avatar(name: person.contact.displayName, size: 40)
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
                 Text(person.contact.displayName)
                     .font(OrbitTheme.Typography.body)

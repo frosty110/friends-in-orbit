@@ -88,14 +88,16 @@ struct NextCallView: View {
                 // button of its own. Only Call dials (WIDGET-08), so the
                 // whole widget opens the list's cards, one tap from Call.
                 VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                    UpNextLabel()
+                    WidgetAvatar(name: lead.name, size: 40)
                     Spacer(minLength: 0)
-                    PersonName(name: lead.name, lines: 3)
+                    UpNextLabel()
+                    PersonName(name: lead.name, lines: 2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .widgetURL(WidgetLinks.list(lead.listId))
             } else {
                 HStack(spacing: OrbitTheme.Spacing.s4) {
+                    WidgetAvatar(name: lead.name, size: 56)
                     Link(destination: WidgetLinks.list(lead.listId)) {
                         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
                             UpNextLabel()
@@ -202,6 +204,17 @@ struct CallSuggestionsView: View {
 }
 
 // MARK: Pieces
+
+/// The app's avatar (WIDGET-11). Its letters are as private as the name, so
+/// iOS hides them on a locked phone too.
+struct WidgetAvatar: View {
+    let name: String
+    let size: CGFloat
+
+    var body: some View {
+        Avatar(name: name, size: size).privacySensitive()
+    }
+}
 
 struct UpNextLabel: View {
     var body: some View {

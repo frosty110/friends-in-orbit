@@ -104,6 +104,8 @@ private struct PersonCard: View {
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s5) {
             Spacer(minLength: OrbitTheme.Spacing.s4)
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                Avatar(name: person.contact.displayName, size: 88)
+                    .padding(.bottom, OrbitTheme.Spacing.s2)
                 // The face opens details and never dials (card-view README).
                 NavigationLink(value: Route.contact(person.contact.id)) {
                     Text(person.contact.displayName)
