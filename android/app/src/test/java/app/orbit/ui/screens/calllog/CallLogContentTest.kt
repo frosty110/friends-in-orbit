@@ -47,7 +47,7 @@ import org.robolectric.annotation.Config
  *    signal, so the word stays; in one person's log too since 2026-11-10,
  *    where the rows had been greyed with no word;
  *  - no glyph names a row's kind (rules.md Design 9, the owner's choice of
- *    2026-10-08): everyone's log ends the second line with the kind's word
+ *    2026-10-08): everyone's log leads the second line with the kind's word (LOG-06)
  *    and the row with the time alone, and one person's log starts each row
  *    with what happened. A direction icon is decorative (`PhIcon` gives it
  *    no description), so it has no node to look for; these tests read where
@@ -133,23 +133,39 @@ class CallLogContentTest {
     fun an_ignored_row_keeps_the_name_plain_and_says_ignored_first_on_its_second_line() {
         show(ready(isIgnored = true, durationMinutes = 12))
         compose.onNodeWithText("Jordan Lee", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Ignored · from Inner orbit · 12 min · Outgoing", useUnmergedTree = true)
+        compose.onNodeWithText("Ignored · Outgoing · 12 min", useUnmergedTree = true)
             .assertIsDisplayed()
         compose.onAllNodesWithText("(ignored)", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
     fun under_the_curtain_an_ignored_row_still_says_ignored_and_names_no_list() {
-        show(ready(isIgnored = true, durationMinutes = 12), curtain = true)
-        compose.onNodeWithText("Contact", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Ignored · 12 min · Outgoing", useUnmergedTree = true).assertIsDisplayed()
-        compose.onAllNodesWithText("Inner orbit", substring = true, useUnmergedTree = true).assertCountEquals(0)
+        // Rows on two lists, so the list would be named but for the curtain
+        // (PRIV-03): with one list, LOG-06 hides it anyway and this could
+        // not fail.
+        show(
+            CallLogUiState.Ready(
+                sections = listOf(
+                    section(
+                        row(1L, "Jordan Lee", CallLogKind.Outgoing, durationMinutes = 12, isIgnored = true),
+                        row(2L, "Sam Okafor", CallLogKind.Incoming, durationMinutes = 3, listName = "Family"),
+                    ),
+                ),
+            ),
+            curtain = true,
+        )
+        compose.onAllNodesWithText("Contact", useUnmergedTree = true).assertCountEquals(2)
+        compose.onNodeWithText("Ignored · Outgoing · 12 min", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Incoming · 3 min", useUnmergedTree = true).assertIsDisplayed()
+        listOf("Inner orbit", "Family", "On ").forEach { words ->
+            compose.onAllNodesWithText(words, substring = true, useUnmergedTree = true).assertCountEquals(0)
+        }
     }
 
     @Test
     fun a_row_for_someone_not_ignored_does_not_say_ignored() {
         show(ready(durationMinutes = 12))
-        compose.onNodeWithText("from Inner orbit · 12 min · Outgoing", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Outgoing · 12 min", useUnmergedTree = true).assertIsDisplayed()
         compose.onAllNodesWithText("Ignored", substring = true, ignoreCase = true, useUnmergedTree = true)
             .assertCountEquals(0)
     }
@@ -206,6 +222,40 @@ class CallLogContentTest {
         compose.onNode(hasClickAction() and hasText(title)).fetchSemanticsNode()
             .config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
 
+    // ─── The list is named only when the rows name more than one (LOG-06) ──
+
+    @Test
+    fun rows_on_two_lists_say_which_list_last() {
+        show(
+            CallLogUiState.Ready(
+                sections = listOf(
+                    section(
+                        row(1L, "Jordan Lee", CallLogKind.Outgoing, durationMinutes = 12),
+                        row(2L, "Sam Okafor", CallLogKind.Incoming, durationMinutes = 3, listName = "Family"),
+                    ),
+                ),
+            ),
+        )
+        compose.onNodeWithText("Outgoing · 12 min · On Inner orbit", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Incoming · 3 min · On Family", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun one_lists_calls_beside_calls_on_no_list_say_which_are_on_it() {
+        show(
+            CallLogUiState.Ready(
+                sections = listOf(
+                    section(
+                        row(1L, "Jordan Lee", CallLogKind.Outgoing, durationMinutes = 12),
+                        row(2L, "Sam Okafor", CallLogKind.Incoming, durationMinutes = 3, listName = ""),
+                    ),
+                ),
+            ),
+        )
+        compose.onNodeWithText("Outgoing · 12 min · On Inner orbit", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Incoming · 3 min", useUnmergedTree = true).assertIsDisplayed()
+    }
+
     // ─── No glyph for the kind (rules.md Design 9, 2026-10-08) ─────────────
 
     @Test
@@ -224,10 +274,10 @@ class CallLogContentTest {
             ),
         )
         mapOf(
-            "Jordan Lee" to ("from Inner orbit · 12 min · Outgoing" to "4:30pm"),
-            "Sam Okafor" to ("from Inner orbit · 12 min · Incoming" to "3:10pm"),
-            "Priya Anand" to ("from Inner orbit · Logged" to "1:05pm"),
-            "Avery Quinn" to ("from Inner orbit · Attempted" to "9:40am"),
+            "Jordan Lee" to ("Outgoing · 12 min" to "4:30pm"),
+            "Sam Okafor" to ("Incoming · 12 min" to "3:10pm"),
+            "Priya Anand" to ("Logged" to "1:05pm"),
+            "Avery Quinn" to ("Attempted" to "9:40am"),
         ).forEach { (name, expected) ->
             val (line, time) = expected
             compose.onNodeWithText(line, useUnmergedTree = true).assertIsDisplayed()
@@ -284,13 +334,14 @@ class CallLogContentTest {
         durationMinutes: Int?,
         timeLabel: String = "4:30pm",
         isIgnored: Boolean = false,
+        listName: String = "Inner orbit",
     ) = CallLogRow(
         callEventId = id,
         contactId = id,
         name = name,
         phone = "+1555000$id",
         photoUri = null,
-        listName = "Inner orbit",
+        listName = listName,
         durationLabel = durationMinutes?.let { formatDuration(it * 60) },
         timeLabel = timeLabel,
         isIgnored = isIgnored,

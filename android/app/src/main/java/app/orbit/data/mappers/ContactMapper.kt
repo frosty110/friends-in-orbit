@@ -67,8 +67,9 @@ fun ContactEntity.toUiContact(): Contact = Contact(
  *     the two counts differ by the zero-length MANUAL rows, so gating on the
  *     total let one measured call plus two logged connections show that
  *     single call's length as an average (CONTACT-02). The label is still
- *     populated below three so other consumers can decide their own gate
- *     (Card view reads it ungated).
+ *     populated below three; screens read it through [statedAvgLength], the
+ *     one gate (Card view read it ungated until 2026-12-17 and said "6 min"
+ *     beside Contact detail's "Not enough calls yet" for the same person).
  *
  * Per-direction breakdowns (`pickupRateLabel`) are out of scope here —
  * `call_events` stores connected calls only (the reconciler drops MISSED /
@@ -147,3 +148,15 @@ private fun bestWindowLabel(hourCounts: IntArray): UiText {
     )
     return UiText.res(windows.maxBy { (_, hours) -> hours.sumOf { hourCounts[it] } }.first)
 }
+
+/** Measured calls an average needs before any screen states it (CONTACT-02). */
+const val STATED_AVERAGE_MIN_CALLS = 3
+
+/**
+ * The average length a screen may say, or null where there is not enough to
+ * say one: three measured calls (CONTACT-02). One gate for every screen that
+ * shows the stat, so a person never has an average on their card and "Not
+ * enough calls yet" on their page.
+ */
+val Contact.statedAvgLength: UiText?
+    get() = avgLengthLabel?.takeIf { measuredCalls >= STATED_AVERAGE_MIN_CALLS }

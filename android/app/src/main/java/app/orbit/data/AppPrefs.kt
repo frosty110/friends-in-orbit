@@ -16,6 +16,7 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -201,12 +202,19 @@ open class AppPrefs(private val dataStore: DataStore<Preferences>) {
     // Convenience aggregate — `ContactPickerViewModel` consumes this inside its
     // `combine()` block so a single threshold change re-fans every filter without
     // having to plumb four separate flows.
-    val pickerThresholds: Flow<PickerThresholds> = combine(
-        commonlyCalledTopPct,
-        rarelyCalledBottomPct,
-        recentlyAddedDays,
-        longGapDays
-    ) { top, bottom, recent, gap -> PickerThresholds(top, bottom, recent, gap) }
+    //
+    // Read from one preferences snapshot, not four flows combined: a combine
+    // could emit a mixed set (a new top with an old bottom) for a moment after
+    // one edit wrote all four (setPickerThresholds), and Settings' Groups page
+    // takes each set it sees as the stored one.
+    val pickerThresholds: Flow<PickerThresholds> = dataStore.data.map {
+        PickerThresholds(
+            it[KEY_COMMONLY_CALLED_TOP_PCT] ?: PickerThresholds.DEFAULT.commonlyTopPct,
+            it[KEY_RARELY_CALLED_BOTTOM_PCT] ?: PickerThresholds.DEFAULT.rarelyBottomPct,
+            it[KEY_RECENTLY_ADDED_DAYS] ?: PickerThresholds.DEFAULT.recentlyAddedDays,
+            it[KEY_LONG_GAP_DAYS] ?: PickerThresholds.DEFAULT.longGapDays
+        )
+    }.distinctUntilChanged()
 
     // Appearance (THEMING 2026-06-22). Stored as raw primitives so the data
     // layer carries no dependency on the UI theme package; the UI layer maps
@@ -304,6 +312,22 @@ open class AppPrefs(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setLongGapDays(value: Int) {
         dataStore.edit { it[KEY_LONG_GAP_DAYS] = value.coerceIn(1, 3650) }
+    }
+
+    /**
+     * PICK-07: all four group boundaries in one edit, so a failed write leaves
+     * the stored set as it was. Four separate edits could fail halfway and
+     * store a mix, such as two percentages that overlap, which Settings never
+     * lets the user save. Each value keeps its own setter's clamp.
+     */
+    suspend fun setPickerThresholds(t: PickerThresholds) {
+        val c = t.clamped()
+        dataStore.edit {
+            it[KEY_COMMONLY_CALLED_TOP_PCT] = c.commonlyTopPct
+            it[KEY_RARELY_CALLED_BOTTOM_PCT] = c.rarelyBottomPct
+            it[KEY_RECENTLY_ADDED_DAYS] = c.recentlyAddedDays
+            it[KEY_LONG_GAP_DAYS] = c.longGapDays
+        }
     }
 
     /** THEMING — persist the chosen theme id key (OrbitThemeId.key). */
@@ -541,6 +565,14 @@ data class PickerThresholds(
     val recentlyAddedDays: Int,
     val longGapDays: Int
 ) {
+    /** Each value inside its setter's window, as [AppPrefs.setPickerThresholds] stores it. */
+    fun clamped() = PickerThresholds(
+        commonlyTopPct.coerceIn(5, 50),
+        rarelyBottomPct.coerceIn(10, 90),
+        recentlyAddedDays.coerceIn(1, 3650),
+        longGapDays.coerceIn(1, 3650)
+    )
+
     companion object {
         val DEFAULT = PickerThresholds(20, 50, 30, 90)
     }

@@ -294,6 +294,32 @@ class ListsManagerScreenTest {
         compose.runOnIdle { assertEquals(listOf("create"), fired) }
     }
 
+    // ── LIST-33: nothing is drawn that can do nothing ──────────────────────
+
+    @Test
+    fun one_list_and_nothing_archived_draw_no_reorder_hint_and_no_archived_header() {
+        setRows(row(1L, "Inner orbit", memberCount = 3, summary = every(7)))
+
+        // "Drag to reorder" with one list, and an "Archived (0)" that opened
+        // onto nothing, were controls and hints that could do nothing.
+        compose.onAllNodesWithText("Drag to reorder", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Archived (", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun two_lists_and_one_archived_draw_the_hint_and_the_header() {
+        setChangingContent(
+            ListsManagerUiState.Ready(
+                active = listOf(tile(1L, "Inner orbit"), tile(2L, "Family")),
+                archived = listOf(tile(9L, "Drifted")),
+                archivedExpanded = false,
+            ),
+        )
+
+        compose.onNodeWithText("Drag to reorder", substring = true).assertExists()
+        compose.onNodeWithText("Archived (1)").assertExists()
+    }
+
     // ── LIST-28: the new list is brought into view ─────────────────────────
 
     private fun tile(id: Long, name: String) = ListTileState(

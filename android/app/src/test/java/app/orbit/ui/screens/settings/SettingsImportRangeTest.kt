@@ -39,8 +39,9 @@ class SettingsImportRangeTest {
     @get:Rule val compose = createComposeRule()
 
     private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
-    // Settings has two radio groups since 2026-10-07 (Light & dark joined
-    // this one), so both are found by what they hold, not by being alone.
+
+    // Found by what it holds, not by being the only radio group: Appearance
+    // has another (Light & dark), and either may share a screen with it.
     private val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
         hasAnyDescendant(hasText("6 months"))
     private val window = isSelectable() and radio and hasAnyAncestor(group)
@@ -70,6 +71,8 @@ class SettingsImportRangeTest {
                     onSelectTheme = {},
                     onSelectDarkMode = {},
                     onAccentHue = {},
+                    // SET-18: the rows under test live on this page.
+                    initialPage = SettingsPage.ContactsAndCalls
                 )
             }
         }
@@ -92,8 +95,8 @@ class SettingsImportRangeTest {
         var picked: Int? = null
         setSettings(importDays = 90, onImportDaysChanged = { picked = it })
 
-        // The row sits below the first screenful of Settings: scroll it into
-        // view first, or the injected tap lands outside the window.
+        // Scrolled into view first, so the injected tap cannot land outside
+        // the window whatever the page's height.
         compose.onNode(window and hasText("1 month")).performScrollTo().performClick()
 
         assertEquals(30, picked)

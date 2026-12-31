@@ -306,12 +306,33 @@ class SettingsViewModel @Inject constructor(
     // Back; the outcome itself is MainActivity's to act on.
     private val _isResetting = MutableStateFlow(false)
 
+    // PICK-07: the set the Groups page last asked to save, until the store
+    // shows it. DataStore hands each write back a little later, so without
+    // this the page would see, and take as current, an older set whenever two
+    // saves overlap: the first one's echo arriving after the second was made.
+    // Held here, not on the page, so it outlives a rotation, whose page
+    // commits a still-turning wheel after its state is saved.
+    // Cleared only once no save is still in flight and the store shows it:
+    // a stored set that merely equals the request while an older write is
+    // still due (a wheel turned there and back) would otherwise let that
+    // write's echo through.
+    private val requestedThresholds = MutableStateFlow<PickerThresholds?>(null)
+    private val thresholdWritesInFlight = MutableStateFlow(0)
+
+    private val shownThresholds: Flow<PickerThresholds> =
+        combine(appPrefs.pickerThresholds, requestedThresholds, thresholdWritesInFlight) { stored, requested, inFlight ->
+            if (requested != null && inFlight == 0 && requested == stored) {
+                requestedThresholds.compareAndSet(requested, null)
+            }
+            requested ?: stored
+        }
+
     /** The saved settings and the OS readings, before the reset flag is stitched in. */
     private val readyState: Flow<SettingsUiState.Ready> =
         combine(
             snapshot,
             syncStatus,
-            appPrefs.pickerThresholds,
+            shownThresholds,
             ignoredContactCountFlow,
             appearance,
         ) { snap, sync, thresholds, ignoredCount, appr ->
@@ -581,17 +602,36 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * PICK-07: commit all four picker thresholds in one shot.
-     * Called from [PickerThresholdsDialog]'s Save button. Each setter applies its own
+     * PICK-07: commit all four picker thresholds in one shot, as one edit
+     * ([AppPrefs.setPickerThresholds]), so a failure stores none of them.
+     * Called from [GroupsPage] each time a wheel settles, and for a wheel still
+     * turning when the page is left. Each setter applies its own
      * `coerceIn(min, max)` clamp at write time, so an out-of-bounds value from a future
      * UI bug cannot poison DataStore (T-07-30 mitigation).
+     *
+     * A failed write tells the user ("Couldn't save your change", rules.md
+     * Code 3), as [onImportDaysChanged] does; since the page saves as you go,
+     * this is the only save there is. Cancellation passes through (Code 5).
+     *
+     * The set is shown at once, before the write lands ([requestedThresholds]),
+     * so the page never sees an older one in between.
      */
     fun onCommitThresholds(t: PickerThresholds) {
+        requestedThresholds.value = t.clamped()
+        thresholdWritesInFlight.update { it + 1 }
         viewModelScope.launch {
-            appPrefs.setCommonlyCalledTopPct(t.commonlyTopPct)
-            appPrefs.setRarelyCalledBottomPct(t.rarelyBottomPct)
-            appPrefs.setRecentlyAddedDays(t.recentlyAddedDays)
-            appPrefs.setLongGapDays(t.longGapDays)
+            try {
+                appPrefs.setPickerThresholds(t)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Throwable) {
+                // Back to what is stored, so the page shows what was kept,
+                // unless a newer save is still due.
+                if (thresholdWritesInFlight.value == 1) requestedThresholds.value = null
+                _snackbarEvents.tryEmit(UiText.res(R.string.components_snackbar_save_failed))
+            } finally {
+                thresholdWritesInFlight.update { it - 1 }
+            }
         }
     }
 

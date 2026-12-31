@@ -19,6 +19,7 @@ import app.orbit.R
 import app.orbit.ui.theme.OrbitTheme
 import app.orbit.ui.util.UiText
 import app.orbit.ui.util.asString
+import kotlin.math.roundToInt
 
 /**
  * "Aim for every 14 days": the keep-in-touch interval, chosen on the day
@@ -49,6 +50,10 @@ fun IntervalDaysPicker(
     valueIsSet: Boolean = true,
     // False holds the wheel still (New list while Create's write is in flight).
     enabled: Boolean = true,
+    // How many people the rhythm is for, when there is a list behind it (List
+    // settings). The line under the wheel says what the choice asks of a day
+    // or a week (LIST-31); null draws no line (Contact detail is one person).
+    peopleCount: Int? = null,
 ) {
     val saved = intervalDaysFromHours(currentHours)
     // What the sentence reads while the wheel turns; the wheel owns the value
@@ -72,6 +77,37 @@ fun IntervalDaysPicker(
             valueIsSet = valueIsSet,
             enabled = enabled,
         )
+        val pace = peopleCount?.let { intervalPaceLabel(it, shown) }
+        if (pace != null) {
+            Text(
+                text = pace.asString(),
+                style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgMuted),
+                modifier = Modifier.fillMaxWidth().padding(top = OrbitTheme.spacing.x2),
+            )
+        }
+    }
+}
+
+/**
+ * What a rhythm asks of the user, said before they commit to it (LIST-31):
+ * "That's about 9 calls a day" for 64 people every 7 days. Each person on a
+ * list comes up once per interval, so the list as a whole comes up about
+ * people / days times a day. A wheel turned to "every day" over 64 people put
+ * all 64 "Up now" in Browse at once with nothing on screen to say why; this
+ * line says it where the choice is made (design-principles.md, "Show what a
+ * choice means before it is made").
+ *
+ * The unit is the largest that keeps the number at least one: a day, else a
+ * week, else "1 call every 10 days". Null for fewer than two people, where
+ * the sentence over the wheel already says it all.
+ */
+internal fun intervalPaceLabel(people: Int, days: Int): UiText? {
+    if (people < 2 || days < 1) return null
+    val perDay = people.toDouble() / days
+    return when {
+        perDay >= 1.0 -> perDay.roundToInt().let { UiText.plural(R.plurals.lists_interval_pace_day, it, it) }
+        perDay * 7 >= 1.0 -> (perDay * 7).roundToInt().let { UiText.plural(R.plurals.lists_interval_pace_week, it, it) }
+        else -> (days.toDouble() / people).roundToInt().let { UiText.plural(R.plurals.lists_interval_pace_every_days, it, it) }
     }
 }
 

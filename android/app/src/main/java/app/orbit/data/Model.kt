@@ -45,8 +45,9 @@ data class Contact(
     val notes: List<Note>,
     val patternNote: String, // "Usually calls in the evening..."
     val photoUri: String? = null, // Coil AsyncImage on Card + Detail
-    // Connections with a measured length (durationSeconds > 0). Contact detail
-    // gates "Average length" on three of these, not on totalCalls: a logged
+    // Connections with a measured length (durationSeconds > 0). Every screen
+    // gates "Average length" on three of these through `Contact.statedAvgLength`
+    // (CONTACT-02), not on totalCalls: a logged
     // connection counts as a call but has no length, so one carrier call plus
     // two hand-logged ones used to show that single call's length as a mean.
     val measuredCalls: Int = 0

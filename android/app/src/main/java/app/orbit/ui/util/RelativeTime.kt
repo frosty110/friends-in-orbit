@@ -230,9 +230,10 @@ fun formatDayHeader(day: LocalDate, today: LocalDate): UiText = when (day) {
 }
 
 /**
- * How long a call lasted: "45s" / "14 min" / "1h 5m".
+ * How long a call lasted: "45 sec" / "14 min" / "1 hr 5 min", one family of
+ * abbreviations (until 2026-12-17 "45s" / "14 min" / "1h 5m").
  *
- * A plain formatter: zero reads "0s" like any other short call. Whether a
+ * A plain formatter: zero reads "0 sec" like any other short call. Whether a
  * zero means "no measured call" is the caller's call, and every caller
  * already decides it before getting here (manual and attempted rows say
  * "Logged" / "Attempted", and [app.orbit.data.mappers.withCallStats] leaves

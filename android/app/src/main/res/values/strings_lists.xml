@@ -203,6 +203,23 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <!-- Under the How often wheel in List settings (LIST-31): what the rhythm asks
+         for the whole list. %1$d: the number of calls, a day or a week. -->
+    <plurals name="lists_interval_pace_day">
+        <item quantity="one">That\'s about %1$d call a day</item>
+        <item quantity="other">That\'s about %1$d calls a day</item>
+    </plurals>
+    <plurals name="lists_interval_pace_week">
+        <item quantity="one">That\'s about %1$d call a week</item>
+        <item quantity="other">That\'s about %1$d calls a week</item>
+    </plurals>
+    <!-- %1$d: days between calls, for a list whose rhythm asks less than one call a week.
+         The branch only runs at 7 days or more; "one" says the number too, for
+         languages whose "one" category covers numbers like 21. -->
+    <plurals name="lists_interval_pace_every_days">
+        <item quantity="one">That\'s about 1 call every %1$d days</item>
+        <item quantity="other">That\'s about 1 call every %1$d days</item>
+    </plurals>
     <!-- Screen-reader name and value of the How often day wheel. -->
     <string name="lists_interval_label">How often to aim for</string>
     <plurals name="lists_interval_every_days">

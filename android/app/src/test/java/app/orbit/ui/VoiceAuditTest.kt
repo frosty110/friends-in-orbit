@@ -40,10 +40,10 @@ class VoiceAuditTest {
     private val addressBookKeys: List<Regex> = listOf(
         // The picker is the address book, start to finish.
         "picker_.*",
-        // Settings: the Contacts section and permission row, the thresholds
+        // Settings: the Contacts and calls page and permission row, the thresholds
         // over the address book, the call-history row, and the reset body
         // ("Your phone's contacts stay").
-        "settings_section_contacts", "settings_perm_.*", "settings_thresholds_.*",
+        "settings_section_contacts_calls", "settings_perm_.*", "settings_thresholds_.*",
         "settings_call_history_sub", "settings_reset_dialog_body",
         // Onboarding's Contacts ask and what is lost without it.
         "onb_perm_contacts_.*", "onb_skip_lost_contacts", "onb_first_list_helper_no_contacts.*",

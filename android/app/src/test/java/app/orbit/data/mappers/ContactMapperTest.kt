@@ -124,6 +124,21 @@ class ContactMapperTest {
         assertSame(base, base.withCallStats(emptyList(), now))
     }
 
+    @Test
+    fun `an average is stated from three measured calls, on every screen alike`() {
+        // Two calls, of 11 minutes and 1 minute. The card said
+        // "6 min" while his page said "Not enough calls yet" (CONTACT-02).
+        val base = contactFixture(id = 1L).toUiContact()
+        val two = listOf(
+            callEventFixture(id = 1L, contactId = 1L, occurredAt = now.minusSeconds(7_200L), durationSeconds = 660),
+            callEventFixture(id = 2L, contactId = 1L, occurredAt = now.minusSeconds(3_600L), durationSeconds = 60),
+        )
+        assertNull(base.withCallStats(two, now).statedAvgLength)
+
+        val three = two + callEventFixture(id = 3L, contactId = 1L, occurredAt = now, durationSeconds = 360)
+        assertEquals(minutes(6), base.withCallStats(three, now).statedAvgLength)
+    }
+
     private fun minutes(n: Int): UiText = UiText.plural(R.plurals.time_duration_minutes, n, n)
 
     private companion object {

@@ -253,4 +253,32 @@ class CardViewScreenTest {
         compose.onNode(titled("Something's off here."), useUnmergedTree = true).assertExists()
         compose.onAllNodes(paneTitle, useUnmergedTree = true).assertCountEquals(1)
     }
+
+    // CONTACT-02: one gate for the average on every screen. The card said
+    // "6 min" for someone whose page said "Not enough calls yet".
+    @Test
+    fun `the card states no average below three measured calls`() {
+        setState(ready.copy(contact = avery.copy(measuredCalls = 2)))
+
+        compose.onAllNodesWithText("14 min", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Not enough calls yet", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the card states the average from three measured calls`() {
+        setState(ready.copy(contact = avery.copy(measuredCalls = 3)))
+
+        compose.onNodeWithText("14 min", useUnmergedTree = true).assertExists()
+    }
+
+    // CONTACT-02: Total calls is a count, "0" on the card as on the page.
+    // The card said "Not enough calls yet" for someone never called.
+    @Test
+    fun `the card counts zero calls as 0, as the person's page does`() {
+        setState(ready.copy(contact = avery.copy(totalCalls = 0, measuredCalls = 0)))
+
+        compose.onNodeWithText("0", useUnmergedTree = true).assertExists()
+        // The one "Not enough calls yet" left is the average's.
+        compose.onAllNodesWithText("Not enough calls yet", useUnmergedTree = true).assertCountEquals(1)
+    }
 }

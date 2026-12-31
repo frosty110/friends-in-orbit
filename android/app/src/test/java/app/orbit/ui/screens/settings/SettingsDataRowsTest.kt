@@ -46,7 +46,7 @@ class SettingsDataRowsTest {
     private fun setRows(
         state: SettingsUiState.Ready = SettingsUiState.Ready.INITIAL,
         exportState: ExportUiState = ExportUiState.Idle,
-        importState: ImportUiState = ImportUiState.Idle,
+        importState: ImportUiState = ImportUiState.Idle
     ) {
         compose.setContent {
             OrbitTheme {
@@ -72,6 +72,8 @@ class SettingsDataRowsTest {
                     onSelectTheme = {},
                     onSelectDarkMode = {},
                     onAccentHue = {},
+                    // SET-18: the rows under test live on this page.
+                    initialPage = SettingsPage.Data
                 )
             }
         }
@@ -93,7 +95,7 @@ class SettingsDataRowsTest {
     private fun assertWaiting(
         titleId: Int,
         defaultSubtitleId: Int,
-        waitId: Int = R.string.settings_data_wait,
+        waitId: Int = R.string.settings_data_wait
     ) {
         row(titleId).assertIsNotEnabled().assert(hasText(string(waitId)))
         compose.onAllNodes(hasText(string(defaultSubtitleId))).assertCountEquals(0)
@@ -150,12 +152,12 @@ class SettingsDataRowsTest {
         assertWaiting(
             R.string.settings_export_title,
             R.string.settings_export_sub,
-            R.string.settings_data_wait_reset,
+            R.string.settings_data_wait_reset
         )
         assertWaiting(
             R.string.settings_import_title,
             R.string.settings_import_sub,
-            R.string.settings_data_wait_reset,
+            R.string.settings_data_wait_reset
         )
     }
 }

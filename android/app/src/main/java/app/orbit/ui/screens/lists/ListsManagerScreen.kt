@@ -81,7 +81,9 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  *
  * Layout per the Lists Manager layout spec:
  *   AppBar + reorderable LazyColumn over `state.active` + ArchivedSectionHeader
- *   + (when expanded) `state.archived` rows + footer hint, plus an
+ *   (only when something is archived, LIST-33) + (when expanded)
+ *   `state.archived` rows + footer hint (only with two lists or more,
+ *   LIST-33), plus an
  *   ExtendedFloatingActionButton anchored bottom-right.
  *
  * Archive filter lives in `HomeViewModel`, not here. This screen is the only
@@ -434,14 +436,18 @@ private fun ReadyContent(
             }
         }
 
-        // Archived (N) collapsible header.
-        item(key = "archived-header") {
-            ArchivedSectionHeader(
-                count = state.archived.size,
-                expanded = state.archivedExpanded,
-                onToggle = onToggleArchived,
-                modifier = Modifier.animateItem()
-            )
+        // Archived (N) collapsible header, only when something is archived:
+        // "Archived (0)" was a control that could open onto nothing
+        // (LIST-33; design-principles.md, "Every row earns its height").
+        if (state.archived.isNotEmpty()) {
+            item(key = "archived-header") {
+                ArchivedSectionHeader(
+                    count = state.archived.size,
+                    expanded = state.archivedExpanded,
+                    onToggle = onToggleArchived,
+                    modifier = Modifier.animateItem()
+                )
+            }
         }
 
         if (state.archivedExpanded && state.archived.isNotEmpty()) {
@@ -465,19 +471,23 @@ private fun ReadyContent(
         }
 
         // Footer hint — verbatim copy locked by the copywriting contract.
-        item(key = "footer") {
-            Text(
-                text = stringResource(R.string.lists_footer_hint),
-                style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgSubtle),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        top = OrbitTheme.spacing.x5,
-                        start = OrbitTheme.spacing.x5,
-                        end = OrbitTheme.spacing.x5
-                    )
-            )
+        // Only once there are two lists to order: with one, "Drag to
+        // reorder" described a gesture that could do nothing (LIST-33).
+        if (state.active.size >= 2) {
+            item(key = "footer") {
+                Text(
+                    text = stringResource(R.string.lists_footer_hint),
+                    style = OrbitTheme.type.meta.copy(color = OrbitTheme.colors.fgSubtle),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = OrbitTheme.spacing.x5,
+                            start = OrbitTheme.spacing.x5,
+                            end = OrbitTheme.spacing.x5
+                        )
+                )
+            }
         }
     }
 
@@ -551,7 +561,10 @@ private fun ArchivedSectionHeader(
         )
         Text(
             text = pluralStringResource(R.plurals.lists_archived_header, count, count),
-            style = OrbitTheme.type.h2.copy(color = OrbitTheme.colors.fg)
+            // Body, not h2: a disclosure under the lists, not a title over
+            // them. At h2 it was the largest words on the screen, larger than
+            // the names of the lists it sits under (calm hierarchy).
+            style = OrbitTheme.type.body.copy(color = OrbitTheme.colors.fg)
         )
     }
 }

@@ -27,7 +27,10 @@ import app.orbit.ui.util.importRangeLabel
  * radio button, 2 of 4") instead of announcing four lone buttons (the
  * CallLogScreen direction row and the rhythm rows do the same). A FlowRow,
  * not a Row: at 200% text a fixed row crushed the last chip to a sliver
- * (gate G3); wrapping keeps every label whole.
+ * (gate G3); wrapping keeps every label whole. The gap is 4dp, not 8dp, so
+ * at default text size the four fit one line inside a Settings card (the
+ * fourth used to wrap alone onto a second line, 2026-12-24). Onboarding's
+ * sync step shares the tighter gap, so the two screens still match.
  *
  * Until 2026-10-07 each screen drew its own: onboarding this group, Settings
  * a Material FilterChip with checkbox semantics, an accent-tint fill and its
@@ -43,7 +46,7 @@ fun ImportRangeChipGroup(
 ) {
     FlowRow(
         modifier = modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x2),
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.x1),
     ) {
         IMPORT_DAY_OPTIONS.forEach { days ->
             OrbitFilterChip(

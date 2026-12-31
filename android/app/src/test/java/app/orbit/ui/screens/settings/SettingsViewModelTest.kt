@@ -15,6 +15,7 @@ import app.orbit.calllog.CallLogPermissionState
 import app.orbit.calllog.ContactsIngestWorker
 import app.orbit.calllog.ContentObserverController
 import app.orbit.data.AppPrefs
+import app.orbit.data.PickerThresholds
 import app.orbit.data.dao.PreIgnoreSnapshot
 import app.orbit.data.db.OrbitDatabase
 import app.orbit.data.entity.ContactEntity
@@ -26,6 +27,7 @@ import app.orbit.domain.clock.TestClock
 import app.orbit.domain.contactFixture
 import app.orbit.testutil.MainDispatcherRule
 import app.orbit.testutil.awaitValue
+import app.orbit.testutil.newHeldWritesStore
 import app.orbit.testutil.newFailingStore
 import app.orbit.testutil.newPrefs
 import app.orbit.ui.theme.OrbitDarkMode
@@ -537,6 +539,59 @@ class SettingsViewModelTest {
         delay(100)
         assertTrue(controller.syncRequests.tryReceive().isFailure, "no resync, nothing was saved")
         assertEquals(90, failingPrefs.callLogImportDays.first(), "the saved window is unchanged")
+    }
+
+    // rules.md Code 3: Groups when adding people saves as you go, so a failed
+    // write is the only failure the user can meet there, and it says so. (This
+    // store refuses every write; that the four are one edit is AppPrefs'.)
+    @Test
+    fun `a failed groups write tells the user`() = runBlocking {
+        val failingPrefs = AppPrefs(tmp.newFailingStore(storeScope))
+        val vm = buildVm(prefs = failingPrefs)
+        vm.uiState.awaitReady()
+        val snackbar = async { withTimeout(30_000L) { vm.snackbarEvents.first() } }
+        delay(50)
+
+        vm.onCommitThresholds(PickerThresholds(10, 90, 60, 120))
+
+        assertEquals(UiText.res(R.string.components_snackbar_save_failed), snackbar.await())
+        assertEquals(PickerThresholds.DEFAULT, failingPrefs.pickerThresholds.first(), "nothing was stored")
+        // The page goes back to what is stored rather than showing the set
+        // that failed.
+        vm.uiState.awaitReady { it.pickerThresholds == PickerThresholds.DEFAULT }
+        Unit
+    }
+
+    // PICK-07: the page is shown the set it asked for straight away, before
+    // the store has it, and a save still due never shows over a newer one,
+    // even when the newer one equals what is already stored (a wheel turned
+    // there and back). The store here holds writes until it is opened.
+    @Test
+    fun `quick groups saves show the newest at once, and an older one never shows over it`() = runBlocking {
+        val held = tmp.newHeldWritesStore(storeScope)
+        val heldPrefs = AppPrefs(held)
+        val vm = buildVm(prefs = heldPrefs)
+        vm.uiState.awaitReady()
+        val shown = mutableListOf<PickerThresholds>()
+        val watch = launch(Dispatchers.Unconfined) {
+            vm.uiState.collect { (it as? SettingsUiState.Ready)?.let { r -> shown += r.pickerThresholds } }
+        }
+        val turned = PickerThresholds(25, 50, 30, 90)
+
+        held.writesOpen.value = false
+        vm.onCommitThresholds(turned)
+        vm.uiState.awaitReady { it.pickerThresholds == turned }
+        vm.onCommitThresholds(PickerThresholds.DEFAULT)
+        vm.uiState.awaitReady { it.pickerThresholds == PickerThresholds.DEFAULT }
+        val mark = shown.size
+
+        held.writesOpen.value = true
+        awaitValue(PickerThresholds.DEFAULT) { heldPrefs.pickerThresholds.first() }
+        delay(300)
+        watch.cancel()
+
+        assertTrue(shown.drop(mark).none { it == turned }, "the older save showed after the newer: $shown")
+        assertEquals(PickerThresholds.DEFAULT, vm.uiState.awaitReady().pickerThresholds)
     }
 
     @Test

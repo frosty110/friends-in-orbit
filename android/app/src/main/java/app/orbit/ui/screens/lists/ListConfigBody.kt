@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import app.orbit.R
 import app.orbit.data.entity.ListType
@@ -39,9 +41,10 @@ import app.orbit.ui.theme.OrbitTheme
  * ONB-20 — production-and-onboarding body for List Configuration.
  *
  * Hosts the onboarding-only name field (see the `isOnboarding` gate), How
- * often (LIST-30), Time of day (LIST-25), Nudges, the nudge schedule, the
- * optional Smart-rule editor, the People section (LIST-27) and the
- * convert-to-static action. The chrome (OrbitScreen + OrbitAppBar) lives in
+ * often (LIST-30) with its pace line (LIST-31), Nudges with the nudge
+ * schedule inside it (LIST-32), the optional Smart-rule editor, the People
+ * section (LIST-27) and the convert-to-static action. Time of day went with
+ * LIST-25. The chrome (OrbitScreen + OrbitAppBar) lives in
  * the caller: production [ListConfigScreen] for the standard nav, whose
  * title is also the rename control (LIST-26), and
  * [app.orbit.ui.screens.onboarding.OnboardingFirstListScreen] for the
@@ -253,6 +256,11 @@ private fun ColumnScope.ListConfigBodySections(
             currentHours = intervalHours ?: RuleParams.KeepInTouch().cooldownMinHours,
             onCommit = { days -> onIntervalChange(days * 24) },
             valueIsSet = intervalHours != null,
+            // LIST-31: what the rhythm asks of a day or a week, for everyone
+            // on the list (a smart list's current matches included). Not
+            // before the list has a rhythm: under "no rhythm yet" a pace for
+            // the wheel's opening value would state one that isn't set.
+            peopleCount = state.members.size.takeIf { intervalHours != null },
         )
     }
 
@@ -272,19 +280,33 @@ private fun ColumnScope.ListConfigBodySections(
         if (isOnboarding && state.notificationsEnabled) {
             OnboardingNudgeSummary(schedule = state.nudgeSchedule)
         }
-    }
 
-    // D-05 / NOTIF-10: Nudges section is fully absent during onboarding — not
-    // disabled, not alpha-hidden — so it is unreachable via keyboard or a11y
-    // before setup completes (Pitfall 8).
-    //
-    // LIST-25: the one place a list's nudge timing is set. A "Time of day"
-    // group (Mornings, Evenings and so on) sat above Nudges until 2026-10-08,
-    // a window the times here had to fall in; the owner's review found two
-    // sections deciding one thing, so it went and every window was folded
-    // into these times (MIGRATION_13_14).
-    if (!isOnboarding) {
-        SettingGroup(title = stringResource(R.string.lists_section_when_to_nudge)) {
+        // D-05 / NOTIF-10: the nudge editor is fully absent during onboarding
+        // — not disabled, not alpha-hidden — so it is unreachable via
+        // keyboard or a11y before setup completes (Pitfall 8).
+        //
+        // LIST-25: the one place a list's nudge timing is set. A "Time of day"
+        // group (Mornings, Evenings and so on) sat above Nudges until 2026-10-08,
+        // a window the times here had to fall in; the owner's review found two
+        // sections deciding one thing, so it went and every window was folded
+        // into these times (MIGRATION_13_14).
+        //
+        // LIST-32: in the same card as the switch it answers to, under its own
+        // label, the way Appearance holds Theme and Light & dark. Until
+        // 2026-12-17 it was a card of its own under a second heading, so one
+        // setting read as two and the switch sat a card away from the days
+        // and times it pauses (design-principles.md, "Give each thing one home").
+        if (!isOnboarding) {
+            Text(
+                text = stringResource(R.string.lists_section_when_to_nudge),
+                style = OrbitTheme.type.body.copy(color = OrbitTheme.colors.fg),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = OrbitTheme.spacing.x4, end = OrbitTheme.spacing.x4, top = OrbitTheme.spacing.x2)
+                    // Still a stop for TalkBack's heading navigation, as it
+                    // was when it titled a card of its own.
+                    .semantics { heading() }
+            )
             NudgeScheduleSection(
                 schedule = state.nudgeSchedule,
                 notificationsEnabled = state.notificationsEnabled,

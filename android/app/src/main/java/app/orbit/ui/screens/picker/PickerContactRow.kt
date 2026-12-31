@@ -39,6 +39,7 @@ import app.orbit.ui.components.LocalPrivacyCurtain
 import app.orbit.ui.components.OrbitCheckbox
 import app.orbit.ui.components.OrbitDropdownMenu
 import app.orbit.ui.components.OrbitIconButton
+import app.orbit.ui.components.OrbitIconButtonInset
 import app.orbit.ui.components.OrbitMenuAction
 import app.orbit.ui.components.OrbitMenuTone
 import app.orbit.ui.components.onListsLine
@@ -184,9 +185,14 @@ fun PickerContactRow(
                     onLongClickLabel = if (hasMenu) stringResource(R.string.picker_row_more_actions) else null,
                     role = if (contact.isIgnored) Role.Button else Role.Checkbox,
                 )
+                // A row with the menu button gives back its clear space at the
+                // end, so the dots line up with the margin (Call history's
+                // gutter, 2026-12-30).
                 .padding(
-                    horizontal = OrbitTheme.spacing.x4,
-                    vertical = OrbitTheme.spacing.x3,
+                    start = OrbitTheme.spacing.x4,
+                    end = if (hasMenu) OrbitTheme.spacing.x4 - OrbitIconButtonInset else OrbitTheme.spacing.x4,
+                    top = OrbitTheme.spacing.x3,
+                    bottom = OrbitTheme.spacing.x3,
                 )
                 .semantics {
                     if (!contact.isIgnored) toggleableState = ToggleableState(isSelected)

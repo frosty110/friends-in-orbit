@@ -10,7 +10,7 @@ validate them locally before merge.
 | Area | Change | Key files |
 | --- | --- | --- |
 | Resume sync | Re-read the call log on every app foreground (TTL-gated) so a call that completed while the process was dead still surfaces | `calllog/ContentObserverController.kt` (`enqueueResumeSyncIfStale`), `MainActivity.kt` (ON_START) |
-| Manual contacts resync | New Settings → Contacts → "Sync contacts" row | `ContentObserverController.kt` (`enqueueImmediateContactsIngest`), `SettingsViewModel.kt` (`onManualContactsResync`), `SettingsUiState.kt`, `SettingsScreen.kt`, `CallSyncStatusRow.kt` (`ContactsSyncRow`) |
+| Manual contacts resync | Settings → Contacts and calls → "Sync now" (since 2026-12-24 one button reads contacts and the call log) | `ContentObserverController.kt` (`enqueueImmediateContactsIngest`), `SettingsViewModel.kt` (`onManualContactsResync`), `SettingsUiState.kt`, `SettingsScreen.kt`, `SyncBothRow.kt` |
 | Reconcile-not-overwrite | No code change — verified existing delta-sync never deletes; documented | `features/call-detection/README.md`, existing `IngestPhoneContactsUseCase.kt` |
 | Real-time exploration | Design memo, no code | `features/call-detection/real-time-detection-exploration.md` |
 

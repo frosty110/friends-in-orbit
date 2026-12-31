@@ -91,16 +91,18 @@
     <string name="time_daypart_evenings">Evenings</string>
     <string name="time_daypart_late_nights">Late nights</string>
 
-    <!-- How long a call lasted, short: "45s", "14 min", "1h 5m". -->
+    <!-- How long a call lasted, short. One family of abbreviations for a call's length, "45 sec", "14 min",
+         "1 hr 5 min", so a log of short and long calls reads alike. Until
+         2026-12-17 the three read "45s", "14 min" and "1h 5m" side by side. -->
     <plurals name="time_duration_seconds">
-        <item quantity="one">%1$ds</item>
-        <item quantity="other">%1$ds</item>
+        <item quantity="one">%1$d sec</item>
+        <item quantity="other">%1$d sec</item>
     </plurals>
     <plurals name="time_duration_minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
     </plurals>
-    <!-- %1$d: hours, %2$d: minutes. Both abbreviated: "1h 5m". -->
-    <string name="time_duration_hours_minutes">%1$dh %2$dm</string>
+    <!-- %1$d: hours, %2$d: minutes. Both abbreviated as the minutes alone are: "1 hr 5 min". -->
+    <string name="time_duration_hours_minutes">%1$d hr %2$d min</string>
 
 </resources>

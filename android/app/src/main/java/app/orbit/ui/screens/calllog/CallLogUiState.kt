@@ -136,15 +136,16 @@ data class CallLogDaySection(
  * duration label, the event's kind) are pre-computed on the VM so the
  * composable never touches `Instant` or the JVM clock — see the B3 invariant.
  * The words are resources: [durationLabel] is [UiText], and the screen words
- * the direction from [kind] and "from {list}" from [listName]
+ * the direction from [kind] and "On {list}" from [listName]
  * (strings_calllog.xml). The kind is said only in those words: until
  * 2026-10-08 the row also carried an icon name for a direction glyph, which
  * went at the owner's choice (rules.md Design 9).
  *
  * `listName` is the contact's most-recent [ListMembership] (max `addedAt`),
- * shown as "from {listName}"; when the contact has zero memberships
- * (orphan path) it is the empty string and the row's subtitle collapses to
- * "{duration} · {direction}".
+ * shown last as "On {listName}" when the rows shown differ in their list
+ * (LOG-06): "{kind} · {duration} · On {list}". When the contact has zero
+ * memberships (orphan path) it is the empty string and the row says
+ * "{kind} · {duration}".
  *
  * `phone` feeds the long-press "Call again" quick action (`ACTION_DIAL` via
  * [app.orbit.ui.util.dialPhoneNumber]; never dialled by the app itself).
@@ -155,8 +156,8 @@ data class CallLogDaySection(
  *
  * `isIgnored` carries [ContactEntity.isIgnored] forward so the row can
  * grey itself per IGNORE-09: 50% avatar opacity, fgSubtle name, and
- * "Ignored" as the first segment of the subtitle ("Ignored · from Inner
- * orbit · 12 min · Outgoing"; "Ignored · 12 min" in one person's log, which
+ * "Ignored" as the first segment of the subtitle ("Ignored · Outgoing ·
+ * 12 min"; "Ignored · 12 min" in one person's log, which
  * greyed its rows without the word until 2026-11-10). The name carried an
  * "(ignored)" suffix until 2026-10-08 (rules.md Design 9).
  */
