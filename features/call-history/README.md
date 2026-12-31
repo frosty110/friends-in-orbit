@@ -5,6 +5,7 @@
 **Ground truth:**
 - Code: `android/app/src/main/java/app/orbit/ui/screens/calllog/` (`CallLogScreen.kt`, `CallLogViewModel.kt`, `CallLogUiState.kt`); route `Routes.CallLogPattern` (`call-log?contactId={contactId}`), reachable from Settings (everyone's calls, `Routes.CallLog`) and from Contact detail's "View all calls" (that person's calls, `Routes.callLogFor(id)`)
 - Tests: `android/app/src/test/java/app/orbit/ui/screens/calllog/CallLogViewModelTest.kt` (the join, the kinds, the filters, paging, the LOG-04 and LOG-05 states), `android/app/src/test/java/app/orbit/ui/screens/calllog/CallLogRowMenuTest.kt` (the row menu's labels and order), `android/app/src/test/java/app/orbit/ui/screens/calllog/CallLogContentTest.kt` (the pane title in every state, the row button's TalkBack name and its curtain mask, an ignored row's plain name and "Ignored · " second line, in everyone's log and in one person's, every kind said in words with no glyph for it in either view), `android/app/src/test/java/app/orbit/data/dao/CallEventDaoLogTest.kt`
+- iOS code (built by CI, not yet run on an iPhone): `ios/Orbit/UI/CallHistory/CallHistoryView.swift` (every call newest first, grouped by day, in Android's words: "You called · 14 min", "You logged a connection"; a row opens the person). On iPhone the log holds only calls started from Orbit and confirmed, attempts, and connections logged by hand (CALL-08, CALL-12). Reached from Home's toolbar. Not ported yet: the direction filters, "from {list}", notes
 
 ---
 

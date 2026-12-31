@@ -17,7 +17,7 @@ struct HomeView: View {
                     FirstListStep { creatingList = true }
                 } else {
                     ForEach(model.lists) { list in
-                        NavigationLink(value: list.id) {
+                        NavigationLink(value: Route.list(list.id)) {
                             ListCard(list: list)
                         }
                         .buttonStyle(.plain)
@@ -30,8 +30,29 @@ struct HomeView: View {
         }
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Orbit")
-        .navigationDestination(for: Int64.self) { listId in
-            CardView(listId: listId)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink("Call history", value: Route.callHistory)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    NavigationLink("Lists", value: Route.lists)
+                    NavigationLink("Settings", value: Route.settings)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+        .navigationDestination(for: Route.self) { route in
+            switch route {
+            case .list(let id): CardView(listId: id)
+            case .browse(let id): BrowseView(listId: id)
+            case .contact(let id): ContactDetailView(contactId: id)
+            case .callHistory: CallHistoryView()
+            case .lists: ListsView()
+            case .listSettings(let id): ListSettingsView(listId: id)
+            case .settings: SettingsView()
+            }
         }
         .sheet(isPresented: $creatingList) {
             NewListView()

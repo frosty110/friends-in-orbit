@@ -1,0 +1,96 @@
+import XCTest
+@testable import OrbitCore
+
+final class WidgetTests: XCTestCase {
+    var clock: TestClock!
+    var repo: OrbitRepository!
+
+    override func setUpWithError() throws {
+        clock = TestClock(T0)
+        repo = try OrbitRepository(persistence: InMemoryPersistence(), clock: clock, normalizer: PhoneNormalizer(region: "US"))
+    }
+
+    private func seed(_ names: [String]) throws -> [Int64] {
+        try repo.importContacts(names.enumerated().map { i, n in
+            ImportedContact(identifier: "id-\(i)", displayName: n, phoneNumbers: ["555-010-\(String(format: "%04d", i))"])
+        })
+        return repo.data.contacts.map(\.id)
+    }
+
+    func testNoListsIsAnEmptyWidget() {
+        XCTAssertEqual(repo.widgetSnapshot(), .empty)
+    }
+
+    func testTheLeadIsTheEarliestHeadAcrossLists() throws {
+        let ids = try seed(["Ana", "Ben"])
+        let family = try repo.createList(name: "Family", contactIds: [ids[0]])
+        let friends = try repo.createList(name: "Friends", contactIds: [ids[1]])
+        // Ana moves out, so Ben on Friends leads and Ana follows.
+        try repo.later(contactId: ids[0], listId: family.id)
+        let people = repo.widgetSnapshot().people
+        XCTAssertEqual(people.map(\.name), ["Ben", "Ana"])
+        XCTAssertEqual(people.map(\.listId), [friends.id, family.id])
+    }
+
+    func testOnePersonPerListAndNoOneTwice() throws {
+        let ids = try seed(["Ana", "Ben"])
+        let family = try repo.createList(name: "Family", contactIds: ids)
+        _ = try repo.createList(name: "Friends", contactIds: [ids[0]])
+        let people = repo.widgetSnapshot().people
+        // Ana heads both lists: she shows once, with the first list's tap,
+        // and Ben, second on Family, is not a head, so he does not show.
+        XCTAssertEqual(people.map(\.name), ["Ana"])
+        XCTAssertEqual(people.first?.listId, family.id)
+    }
+
+    func testArchivedListsAndTheLimitAreRespected() throws {
+        let ids = try seed(["Ana", "Ben", "Cy", "Dee", "Eve"])
+        let archived = try repo.createList(name: "Old", contactIds: [ids[0]])
+        try repo.setArchived(archived.id, true)
+        for i in 1 ..< 5 { _ = try repo.createList(name: "L\(i)", contactIds: [ids[i]]) }
+        let people = repo.widgetSnapshot().people
+        XCTAssertEqual(people.count, WidgetSnapshot.maxPeople)
+        XCTAssertFalse(people.contains { $0.name == "Ana" })
+    }
+
+    /// Codex on PR 34: the order turns with time alone, while Orbit is
+    /// closed, so the timeline must already hold the turn.
+    func testTheTimelineHoldsTheTurnWhenAStoredDueTimePasses() throws {
+        let ids = try seed(["Ana", "Ben"])
+        _ = try repo.createList(name: "Family", contactIds: [ids[0]])
+        let friends = try repo.createList(name: "Friends", contactIds: [ids[1]])
+        try repo.later(contactId: ids[1], listId: friends.id)
+        let benDue = try XCTUnwrap(repo.data.memberships.first { $0.contactId == ids[1] }?.nextDueAt)
+
+        let timeline = repo.widgetTimeline(from: T0)
+        XCTAssertEqual(timeline.snapshot(at: T0).people.map(\.name), ["Ana", "Ben"])
+        // Ana, never called, is due "now"; once Ben's due time passes, he leads.
+        XCTAssertEqual(timeline.snapshot(at: benDue.addingTimeInterval(2)).people.map(\.name), ["Ben", "Ana"])
+        // Only changes are kept.
+        XCTAssertEqual(timeline.entries.count, 2)
+        // Two writes in the same hour give the same timeline (no needless redraw).
+        XCTAssertEqual(repo.widgetTimeline(from: T0).entries.map(\.snapshot), timeline.entries.map(\.snapshot))
+    }
+
+    func testTheTimelineHoldsAPauseEnding() throws {
+        let ids = try seed(["Ana"])
+        _ = try repo.createList(name: "Family", contactIds: ids)
+        var data = repo.data
+        data.contacts[0].pausedUntil = T0.addingTimeInterval(5 * 3600)
+        repo = try OrbitRepository(persistence: InMemoryPersistence(data), clock: clock)
+        let timeline = repo.widgetTimeline(from: T0)
+        XCTAssertEqual(timeline.snapshot(at: T0), .empty)
+        XCTAssertEqual(timeline.snapshot(at: T0.addingTimeInterval(5 * 3600)).people.map(\.name), ["Ana"])
+    }
+
+    func testTheSnapshotRoundTripsAndABadFileIsEmpty() throws {
+        let snapshot = WidgetSnapshot(people: [WidgetPerson(contactId: 1, listId: 2, name: "Ana")])
+        XCTAssertEqual(WidgetSnapshot.decoded(try snapshot.encoded()), snapshot)
+        XCTAssertEqual(WidgetSnapshot.decoded(nil), .empty)
+        XCTAssertEqual(WidgetSnapshot.decoded(Data("nope".utf8)), .empty)
+        let timeline = WidgetTimeline(entries: [.init(date: T0, snapshot: snapshot)])
+        XCTAssertEqual(WidgetTimeline.decoded(try timeline.encoded()), timeline)
+        XCTAssertEqual(WidgetTimeline.decoded(nil), .empty)
+        XCTAssertEqual(timeline.snapshot(at: T0.addingTimeInterval(-60)), snapshot)
+    }
+}

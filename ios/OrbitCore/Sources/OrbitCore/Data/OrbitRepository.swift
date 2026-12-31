@@ -83,6 +83,41 @@ public final class OrbitRepository {
         )
     }
 
+    /// What the widget shows now (WIDGET-01, WIDGET-02): every active list's
+    /// head, ranked across lists, all sequenced at one instant.
+    public func widgetSnapshot(at now: Date? = nil) -> WidgetSnapshot {
+        let now = now ?? clock.now()
+        let heads = lists.compactMap { list in sequence(listId: list.id, at: now).first.map { (list: list, head: $0) } }
+        return WidgetSnapshot(people: WidgetSurface.people(heads: heads))
+    }
+
+    /// The widget's snapshots from `now` to the horizon. It ranks at now, at
+    /// the top of every hour, and just past each instant the order can
+    /// turn on (a stored due time passing, a pause ending), and keeps only
+    /// the entries that change what the widget shows. Hours are on the
+    /// hour, so two writes within an hour produce the same timeline.
+    public func widgetTimeline(from now: Date? = nil, horizon: TimeInterval = WidgetTimeline.horizon) -> WidgetTimeline {
+        let now = now ?? clock.now()
+        let end = now.addingTimeInterval(horizon)
+        var instants = Set<Date>()
+        var hour = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 3600).rounded(.down) * 3600 + 3600)
+        while hour <= end {
+            instants.insert(hour)
+            hour.addTimeInterval(3600)
+        }
+        // A stored due time ties with a never-called person's "now" at that
+        // instant, and the tie goes to the never-called one, so rank a
+        // second after. A pause is over at its end.
+        for m in data.memberships { if let due = m.nextDueAt { instants.insert(due.addingTimeInterval(1)) } }
+        for c in data.contacts { if let paused = c.pausedUntil { instants.insert(paused) } }
+        var entries = [WidgetTimeline.Entry(date: now, snapshot: widgetSnapshot(at: now))]
+        for instant in instants.filter({ $0 > now && $0 <= end }).sorted() {
+            let snapshot = widgetSnapshot(at: instant)
+            if snapshot != entries.last?.snapshot { entries.append(.init(date: instant, snapshot: snapshot)) }
+        }
+        return WidgetTimeline(entries: entries)
+    }
+
     /// When you last spoke: the latest connection, never an attempt. Android's
     /// `lastSpokeAt` (HOME-3); attempts still count for scheduling.
     public func lastSpokeAt(contactId: Int64) -> Date? {
@@ -94,6 +129,22 @@ public final class OrbitRepository {
 
     public func calls(contactId: Int64) -> [CallEvent] {
         data.callEvents.filter { $0.contactId == contactId }.sorted { $0.occurredAt > $1.occurredAt }
+    }
+
+    /// Every call, newest first (the call log).
+    public var allCalls: [CallEvent] {
+        data.callEvents.sorted { ($0.occurredAt, $0.id) > ($1.occurredAt, $1.id) }
+    }
+
+    /// The lists a person is on, leaving archived lists out (LIST-24).
+    public func lists(containing contactId: Int64) -> [OrbitList] {
+        let ids = Set(data.memberships.filter { $0.contactId == contactId }.map(\.listId))
+        return lists.filter { ids.contains($0.id) }
+    }
+
+    /// Lists that were archived, newest first, for Restore (LIST-02).
+    public var archivedLists: [OrbitList] {
+        data.lists.filter(\.isArchived).sorted { $0.id > $1.id }
     }
 
     // MARK: Lists
@@ -125,6 +176,57 @@ public final class OrbitRepository {
             d.lists[i].template = .keepInTouch
             d.lists[i].paramsOverrideJSON = try RuleParams.keepInTouch(params).encodedJSON()
         }
+    }
+
+    /// How often the list brings someone up, in hours (LIST-30), or nil when
+    /// its params can't be read.
+    public func everyHours(listId: Int64) -> Int? {
+        guard let list = list(listId) else { return nil }
+        return (try? Schedule.params(for: Contact.placeholder, on: list))?.baseIntervalHours
+    }
+
+    /// LIST-26: a blank name keeps the old one; an unchanged one writes nothing.
+    public func renameList(_ listId: Int64, to name: String) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw OrbitError.emptyListName }
+        guard let current = list(listId) else { throw OrbitError.listMissing }
+        guard current.name != trimmed else { return }
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].name = trimmed
+        }
+    }
+
+    /// LIST-02 and LIST-24: archive or restore. Memberships are kept, so a
+    /// restored list comes back whole.
+    public func setArchived(_ listId: Int64, _ archived: Bool) throws {
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].isArchived = archived
+        }
+    }
+
+    /// "When to nudge" (NOTIF-10, LIST-25). A schedule with no days or no
+    /// times is stored as is: the list then sends nothing, which the editor
+    /// says.
+    public func setNudgeSchedule(_ listId: Int64, _ schedule: NudgeSchedule) throws {
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].nudgeScheduleJSON = schedule.encodedJSON()
+        }
+    }
+
+    /// "Send nudges" on or off.
+    public func setSendsNudges(_ listId: Int64, _ on: Bool) throws {
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            d.lists[i].nudgesPaused = on ? nil : true
+        }
+    }
+
+    /// The nudges that should be waiting with the system now.
+    public var nudgeRequests: [NudgeRequest] {
+        NudgePlan.requests(lists: data.lists, memberCount: memberCount(listId:))
     }
 
     /// Adds people to a list. Someone already on it stays where they are.

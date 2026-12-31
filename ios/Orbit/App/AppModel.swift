@@ -27,6 +27,14 @@ final class AppModel {
     private let callObserver = CallObserver()
     private let policy: CallLoggingPolicy = ConfirmOnReturnPolicy()
     private var refreshingContacts = false
+    private let nudges = NudgeScheduler()
+    private var replanning: Task<Void, Never>?
+    private let widget = WidgetPublisher()
+    /// The navigation stack's screens past Home. One owner (Code 7): views
+    /// push through NavigationLink values, a tapped nudge replaces it.
+    var path: [Route] = []
+    /// Whether iOS lets Orbit nudge, for List settings to say so.
+    private(set) var nudgePermission: NudgeScheduler.Permission = .notAsked
     /// Someone the person tapped Call for while an earlier call still waited.
     private var queuedCall: Contact?
 
@@ -67,6 +75,15 @@ final class AppModel {
     }
 
     func lastSpokeAt(contactId: Int64) -> Date? { _ = revision; return repository?.lastSpokeAt(contactId: contactId) }
+    var allCalls: [CallEvent] { _ = revision; return repository?.allCalls ?? [] }
+    var archivedLists: [OrbitList] { _ = revision; return repository?.archivedLists ?? [] }
+    func calls(contactId: Int64) -> [CallEvent] { _ = revision; return repository?.calls(contactId: contactId) ?? [] }
+    func lists(containing contactId: Int64) -> [OrbitList] { _ = revision; return repository?.lists(containing: contactId) ?? [] }
+    /// The params a list runs on, for its "How often" (LIST-30).
+    func everyHours(listId: Int64) -> Int? {
+        _ = revision
+        return repository?.everyHours(listId: listId)
+    }
     func memberCount(listId: Int64) -> Int { _ = revision; return repository?.memberCount(listId: listId) ?? 0 }
     func contact(_ id: Int64) -> Contact? { _ = revision; return repository?.contact(id) }
     func list(_ id: Int64) -> OrbitList? { _ = revision; return repository?.list(id) }
@@ -100,6 +117,7 @@ final class AppModel {
             try perform { repo in
                 created = try repo.createList(name: name, template: template, contactIds: contactIds)
             }
+            askForNudgesIfNeeded()
             return created
         } catch OrbitError.emptyListName {
             notice = "Give the list a name."
@@ -112,6 +130,40 @@ final class AppModel {
     @discardableResult
     func add(contactIds: [Int64], to listId: Int64) -> Bool {
         attempt("Couldn't add them. Try again.") { try $0.add(contactIds: contactIds, toList: listId) }
+    }
+
+    /// LIST-26. Returns whether it saved, so the field can stay open on failure.
+    @discardableResult
+    func rename(listId: Int64, to name: String) -> Bool {
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        return attempt("Couldn't save your change. Try again.") { try $0.renameList(listId, to: name) }
+    }
+
+    func setHowOften(listId: Int64, hours: Int) {
+        attempt("Couldn't save your change. Try again.") { try $0.setHowOften(listId: listId, hours: hours) }
+    }
+
+    @discardableResult
+    func archive(listId: Int64) -> Bool {
+        let name = repository?.list(listId)?.name ?? "The list"
+        guard attempt("Couldn't archive that list. Try again.", { try $0.setArchived(listId, true) }) else { return false }
+        notice = "\(name) archived."
+        return true
+    }
+
+    func restore(listId: Int64) {
+        let name = repository?.list(listId)?.name ?? "The list"
+        if attempt("Couldn't restore that list. Try again.", { try $0.setArchived(listId, false) }) {
+            notice = "\(name) restored."
+        }
+    }
+
+    func remove(contactId: Int64, from listId: Int64) {
+        let who = repository?.contact(contactId)?.displayName ?? "They"
+        let list = repository?.list(listId)?.name ?? "the list"
+        if attempt("Couldn't remove them. Try again.", { try $0.remove(contactId: contactId, fromList: listId) }) {
+            notice = "\(who) is off \(list)."
+        }
     }
 
     // MARK: The card (CARD-02)
@@ -184,6 +236,11 @@ final class AppModel {
             }
         }
         checkPendingCall()
+        // Permission can change in Settings while Orbit is away.
+        replanNudges()
+        // Time moved on (a pause ended, someone new came due): the widget's
+        // lead can change with no write to announce it.
+        publishWidget()
     }
 
     /// Asks about a pending call, logs it or drops it, as the policy says.
@@ -249,6 +306,89 @@ final class AppModel {
         guard let repository else { throw OrbitError.listMissing }
         try change(repository)
         revision += 1
+        replanNudges()
+        publishWidget()
+    }
+
+    // MARK: The widget (WIDGET-05, WIDGET-06)
+
+    /// Writes what the widget shows now. A failed write says so (Code 3).
+    func publishWidget() {
+        guard let repository else { return }
+        do {
+            try widget.publish(repository.widgetTimeline())
+        } catch {
+            notice = "Couldn't update the widget. Try again."
+        }
+    }
+
+    /// A tap on the widget (WIDGET-08). orbit://list/{id} opens that list's
+    /// cards; orbit://call/{contactId}?list={id} opens them and starts the
+    /// call through Orbit, so it is remembered and asked about on return like
+    /// any other (CALL-08), which a bare tel: link from the widget would skip.
+    func open(_ url: URL) {
+        guard url.scheme == "orbit", let host = url.host else { return }
+        let id = Int64(url.lastPathComponent)
+        switch host {
+        case "list":
+            if let id { openList(id) }
+        case "call":
+            let listId = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "list" }?.value.flatMap { Int64($0) }
+            if let listId { openList(listId) }
+            if let id, let contact = repository?.contact(id) { call(contact) }
+        default:
+            break
+        }
+    }
+
+    // MARK: Nudges (NOTIF-10 to NOTIF-13)
+
+    /// Hands iOS the nudges the lists ask for now. A failure says so (Code 3).
+    ///
+    /// Replacements run one at a time, each after the one before, and each
+    /// reads the plan when it starts, not when it was asked for. A replace
+    /// suspends between removing and adding, so two running at once could
+    /// interleave and leave a paused list's nudges, or old and new times,
+    /// waiting with iOS. In a chain the last one applies the latest plan.
+    func replanNudges() {
+        guard repository != nil else { return }
+        let previous = replanning
+        replanning = Task {
+            await previous?.value
+            guard let requests = repository?.nudgeRequests else { return }
+            nudgePermission = await nudges.permission()
+            do {
+                try await nudges.replace(with: requests)
+            } catch {
+                notice = "Couldn't set up your nudges. Try again."
+            }
+        }
+    }
+
+    /// Asks iOS for permission the first time a list could nudge, as Android
+    /// asks before its first schedule (NOTIF-01).
+    func askForNudgesIfNeeded() {
+        Task {
+            if await nudges.permission() == .notAsked { await nudges.requestPermission() }
+            replanNudges()
+        }
+    }
+
+    func setSendsNudges(listId: Int64, _ on: Bool) {
+        if attempt("Couldn't save your change. Try again.", { try $0.setSendsNudges(listId, on) }), on {
+            askForNudgesIfNeeded()
+        }
+    }
+
+    func setNudgeSchedule(listId: Int64, _ schedule: NudgeSchedule) {
+        attempt("Couldn't save your change. Try again.") { try $0.setNudgeSchedule(listId, schedule) }
+    }
+
+    /// A tapped nudge opens its list's cards.
+    func openList(_ listId: Int64) {
+        guard repository?.list(listId) != nil else { return }
+        path = [.list(listId)]
     }
 
     /// Runs a change; on failure shows `failure` (when it isn't empty) and returns false.

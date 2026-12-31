@@ -1,6 +1,6 @@
 # Orbit for iPhone
 
-**Status:** in progress, step 4 of the plan below.
+**Status:** every step of the plan below is built and CI compiles it; nobody has run it on an iPhone yet, and each spec's iOS line lists what is not ported.
 **Last reviewed:** 2026-12-30
 
 Native SwiftUI, iOS 17 and later, iPhone only. It reads the same product
@@ -85,22 +85,32 @@ checker in the same commit.
    and its saved file, the address-book read and merge, the card's ordering
    (a port of `SurfaceOrder`) and its moves (Later, Sooner, a logged call
    rescheduling every list), with tests.
-3. **Done in this step:** Card View and the Call button: one person at a
+3. **Done (PR 31):** Card View and the Call button: one person at a
    time, Later and Sooner, Log a connection, and the confirm-on-return prompt
    from CALL-10 ("Did you reach X?"), with CallKit telling the app whether the
    call connected. Not yet: the swipe, undo, the curtain.
-4. **Done in this step:** Home for real: first run (contacts, then a first
+4. **Done (PR 31):** Home for real: first run (contacts, then a first
    list), one card per list with its next person, and the week row (HOME-15).
    Not yet: the Week screen, so the rows don't open anything.
-5. Browse, Contact detail, Call history, Lists and Settings.
-6. Notifications and widgets.
+5. **Done (PR 32):** Browse (one list in order, with search),
+   Contact detail, Call history, Lists (rename, How often, archive and
+   restore) and Settings (contacts access, About). Each spec's iOS line
+   says what is not ported yet.
+6. Notifications and widgets. **Nudges done (PR 33):** each list's days
+   and times, sent as repeating notifications that name no one (iOS can't
+   run code at the slot to pick a person). **Widget done in this step:**
+   "Next call" and "Call suggestions", fed by a snapshot the app writes to
+   the App Group folder; Call goes through Orbit so the call is logged.
 
 Each step updates this list and the feature specs it touches.
 
 ## Working on it
 
 From the repo root, with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-installed (`brew install xcodegen`):
+installed (`brew install xcodegen`). Generating also writes `ios/Support/`
+(the Info.plists and the App Group entitlements, from `project.yml`); it is
+not committed. To run the widget on a device, pick a team in Xcode and
+register the App Group `group.io.github.frosty110.orbit` for both targets.
 
 ```sh
 yarn ios:test       # OrbitCore tests (swift test); needs no simulator
