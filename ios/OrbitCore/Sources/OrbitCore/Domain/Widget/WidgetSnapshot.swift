@@ -160,6 +160,17 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
         return ranked.map(\.person).filter { seen.insert($0.contactId).inserted }
     }
 
+    /// The instants in (`now`, `end`] where a queued person's due time
+    /// passes, a second after it like the app's own instants. The app
+    /// collapses entries whose unfiltered faces don't change, so when a
+    /// pending Later lets a later person step up, their due time can turn
+    /// the widget's ranking with no entry there; the widget adds these
+    /// while any Later is pending.
+    public func turns(after now: Date, until end: Date) -> [Date] {
+        let dues = entries.flatMap { $0.byList.values.flatMap(\.people) }.compactMap(\.dueAt)
+        return Set(dues.map { $0.addingTimeInterval(1) }).filter { $0 > now && $0 <= end }.sorted()
+    }
+
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }
 
     /// A missing or unreadable file reads as empty: "All quiet for now."

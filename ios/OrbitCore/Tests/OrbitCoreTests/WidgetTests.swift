@@ -166,4 +166,21 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(Set(timeline.people(at: soon, listId: nil, laters: laters)?.map(\.name) ?? []), ["Ana", "Ben"])
         XCTAssertNil(timeline.people(at: soon, listId: 999, laters: laters))
     }
+
+    func testAStepUpTurnsTheOrderWhenTheirDueTimePasses() throws {
+        // Codex on PR 36: Ana and Ben on Family, Cy never called on Friends.
+        let ids = try seed(["Ana", "Ben", "Cy"])
+        let family = try repo.createList(name: "Family", contactIds: [ids[0], ids[1]])
+        _ = try repo.createList(name: "Friends", contactIds: [ids[2]])
+        try repo.later(contactId: ids[1], listId: family.id)
+        let benDue = try XCTUnwrap(repo.data.memberships.first { $0.contactId == ids[1] }?.nextDueAt)
+        let timeline = repo.widgetTimeline(from: T0)
+        let tapped = T0.addingTimeInterval(3600)
+        let laters = WidgetLaterQueue(requests: [.init(contactId: ids[0], listId: nil, tappedAt: tapped)])
+        // With Ana hidden, never-called Cy leads until Ben's due time passes.
+        XCTAssertEqual(timeline.people(at: tapped, listId: nil, laters: laters)?.map(\.name), ["Cy", "Ben"])
+        XCTAssertEqual(timeline.people(at: benDue.addingTimeInterval(1), listId: nil, laters: laters)?.map(\.name), ["Ben", "Cy"])
+        // So the widget has an entry there.
+        XCTAssertTrue(timeline.turns(after: tapped, until: tapped.addingTimeInterval(24 * 3600)).contains(benDue.addingTimeInterval(1)))
+    }
 }

@@ -169,7 +169,11 @@ struct Provider: AppIntentTimelineProvider {
         let laters = WidgetFiles.readLaters()
         // Also when a pending Later stops hiding, so the person comes back
         // after a day even while Orbit stays closed.
-        let dates = [now] + Set(timeline.entries.map(\.date) + laters.expiries(after: now)).filter { $0 > now }.sorted()
+        // And, while one is pending, when a stepped-up person's due time
+        // passes, since that can turn the order with no entry of the app's.
+        let expiries = laters.expiries(after: now)
+        let turns = expiries.last.map { timeline.turns(after: now, until: $0) } ?? []
+        let dates = [now] + Set(timeline.entries.map(\.date) + expiries + turns).filter { $0 > now }.sorted()
         let entries = dates.map { entry(at: $0, timeline: timeline, laters: laters, configuration: configuration) }
         return Timeline(entries: entries, policy: .never)
     }
