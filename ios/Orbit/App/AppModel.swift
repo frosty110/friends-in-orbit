@@ -109,7 +109,8 @@ final class AppModel {
         return nil
     }
 
-    func add(contactIds: [Int64], to listId: Int64) {
+    @discardableResult
+    func add(contactIds: [Int64], to listId: Int64) -> Bool {
         attempt("Couldn't add them. Try again.") { try $0.add(contactIds: contactIds, toList: listId) }
     }
 

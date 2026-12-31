@@ -46,9 +46,9 @@ struct NewListView: View {
             }
             .navigationDestination(isPresented: $choosingPeople) {
                 ContactPickerView(title: "Who's on it?", excludingListId: nil, embedded: true) { ids in
-                    if model.createList(name: name, template: template, contactIds: ids) != nil {
-                        dismiss()
-                    }
+                    guard model.createList(name: name, template: template, contactIds: ids) != nil else { return false }
+                    dismiss()
+                    return true
                 }
             }
         }
@@ -77,7 +77,9 @@ struct ContactPickerView: View {
     let title: String
     let excludingListId: Int64?
     var embedded = false
-    let done: ([Int64]) -> Void
+    /// Saves the choice; returns whether it saved. On failure the picker
+    /// stays open with the choice kept, so Try again is one tap.
+    let done: ([Int64]) -> Bool
 
     @State private var query = ""
     @State private var chosen = Set<Int64>()
@@ -121,8 +123,7 @@ struct ContactPickerView: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(chosen.isEmpty ? "Done" : "Add \(chosen.count)") {
-                    done(Array(chosen))
-                    if !embedded { dismiss() }
+                    if done(Array(chosen)), !embedded { dismiss() }
                 }
             }
         }
