@@ -1,7 +1,10 @@
 # Working in this repo
 
 Orbit is an Android app (Kotlin + Jetpack Compose, Room, Hilt) for calling the
-people you keep meaning to call. This file is the working contract for AI
+people you keep meaning to call. An iPhone app (SwiftUI) is being built in `ios/`,
+in reviewable steps listed in `ios/README.md`. iOS can't read call history, so
+it logs calls started from Orbit and confirms them on return (CALL-08 to
+CALL-12 in `features/call-detection/README.md`). This file is the working contract for AI
 sessions. Read it first; it is short on purpose.
 
 ## Start here
@@ -18,6 +21,7 @@ sessions. Read it first; it is short on purpose.
 | What does this screen look like, and what is left to design? | [`vision/boards/`](vision/boards/README.md) |
 | What prototypes and published artifacts exist? | [`ARTIFACTS.md`](ARTIFACTS.md) |
 | Why is it built this way? | [`features/_foundations/ADRs/`](features/_foundations/ADRs/) |
+| How is the iPhone app laid out, and what is shared? | [`ios/README.md`](ios/README.md) |
 
 ## The loop
 
@@ -49,6 +53,9 @@ Use only these phrasings:
   and could not run it. Say this **up front**, not in a footnote, and be concrete
   about which claims are reasoned rather than observed.
 
+The same holds for the iPhone app: cloud sessions have no Xcode either, so the
+phrasing there is *"Not verified: no Xcode in this environment"*.
+
 "Done" means verified, or explicitly labelled unverified. Never report completion
 because the code looks right.
 
@@ -59,7 +66,7 @@ cd android
 ./gradlew :app:testDebugUnitTest        # unit tests
 ./gradlew :app:ktlintFormat             # format
 ./gradlew :app:assembleDebug            # it compiles
-python3 ../scripts/check-conventions.py # citation + PII-logging gates
+python3 ../scripts/check-conventions.py # citation + PII-logging gates (Kotlin and Swift)
 ```
 
 CI additionally enforces a 90% coverage floor on the `domain` layer.

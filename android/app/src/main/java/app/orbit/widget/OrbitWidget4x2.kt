@@ -46,6 +46,7 @@ class OrbitWidget4x2 : GlanceAppWidget() {
                     SuggestionsBody(
                         people = snapshot.people,
                         onEmptyTap = actionStartActivity(snapshot.emptyTapIntent),
+                        undoToken = snapshot.undoToken,
                     )
                 }
             }

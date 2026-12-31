@@ -1,0 +1,63 @@
+name: iOS CI
+
+# The iPhone app (ios/). Two jobs:
+#   core  - `swift test` on the OrbitCore package: the domain layer and its
+#           tests, no simulator needed.
+#   app   - generates Orbit.xcodeproj from ios/project.yml with XcodeGen and
+#           builds the app for the simulator, so a change that breaks the app
+#           against OrbitCore fails here.
+# The repo is public, so macOS runner minutes are free.
+#
+# Nothing here runs on an iPhone. "CI builds it" is the most this workflow
+# can say about the app.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios/OrbitCore
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: OrbitCore tests
+        run: swift test
+
+  app:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild build \
+            -project Orbit.xcodeproj \
+            -scheme Orbit \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO

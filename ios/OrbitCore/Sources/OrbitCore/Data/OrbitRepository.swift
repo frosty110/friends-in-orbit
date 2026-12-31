@@ -1,0 +1,274 @@
+import Foundation
+
+/// Why a change was refused. Every mutation either saves or throws one of
+/// these (or the persistence error), never quietly does nothing (rules.md
+/// Code 3), so the screen can say what happened.
+public enum OrbitError: Error, Equatable {
+    case contactMissing
+    case listMissing
+    /// The person is not on that list (any more).
+    case membershipMissing
+    case emptyListName
+    case noPendingCall
+}
+
+/// The iPhone app's one place to read and change data. Every change is made
+/// to a copy, saved, and only then becomes the current data, so a failed save
+/// leaves memory and disk agreeing and the error reaches the caller.
+public final class OrbitRepository {
+    public private(set) var data: OrbitData
+    private let persistence: OrbitPersistence
+    private let clock: Clock
+    private let normalizer: PhoneNormalizer
+
+    public init(persistence: OrbitPersistence, clock: Clock = SystemClock(), normalizer: PhoneNormalizer = PhoneNormalizer()) throws {
+        self.persistence = persistence
+        self.clock = clock
+        self.normalizer = normalizer
+        self.data = try persistence.load()
+    }
+
+    // MARK: Reading
+
+    /// Lists not archived, in their order.
+    public var lists: [OrbitList] {
+        data.lists.filter { !$0.isArchived }.sorted { ($0.sortOrder, $0.id) < ($1.sortOrder, $1.id) }
+    }
+
+    public func contact(_ id: Int64) -> Contact? {
+        data.contacts.first { $0.id == id }
+    }
+
+    public func list(_ id: Int64) -> OrbitList? {
+        data.lists.first { $0.id == id }
+    }
+
+    /// People who can be added to lists: not ignored, not archived, by name.
+    public var addableContacts: [Contact] {
+        data.contacts
+            .filter { !$0.isIgnored && !$0.isArchived }
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+    }
+
+    public func memberCount(listId: Int64) -> Int {
+        data.memberships.filter { $0.listId == listId }.count
+    }
+
+    public func memberships(listId: Int64) -> [Membership] {
+        data.memberships.filter { $0.listId == listId }
+    }
+
+    /// The latest call event per contact.
+    public func latestCalls() -> [Int64: CallEvent] {
+        var latest: [Int64: CallEvent] = [:]
+        for e in data.callEvents where (latest[e.contactId]?.occurredAt ?? .distantPast) <= e.occurredAt {
+            latest[e.contactId] = e
+        }
+        return latest
+    }
+
+    /// The list's people in the order the card brings them up.
+    /// The list in surfacing order. Pass the `now` the caller will check
+    /// isDue against: a cold-start person is due at exactly the clock read
+    /// here, so a later clock read elsewhere would always call them not due.
+    public func sequence(listId: Int64, at now: Date? = nil) -> [SequencedContact] {
+        guard let list = list(listId) else { return [] }
+        let contactsById = Dictionary(uniqueKeysWithValues: data.contacts.map { ($0.id, $0) })
+        return SurfaceOrder.sequence(
+            list: list,
+            memberships: memberships(listId: listId),
+            contactsById: contactsById,
+            latestCallByContact: latestCalls(),
+            now: now ?? clock.now()
+        )
+    }
+
+    /// When you last spoke: the latest connection, never an attempt. Android's
+    /// `lastSpokeAt` (HOME-3); attempts still count for scheduling.
+    public func lastSpokeAt(contactId: Int64) -> Date? {
+        data.callEvents
+            .filter { $0.contactId == contactId && $0.source != .attempt }
+            .map(\.occurredAt)
+            .max()
+    }
+
+    public func calls(contactId: Int64) -> [CallEvent] {
+        data.callEvents.filter { $0.contactId == contactId }.sorted { $0.occurredAt > $1.occurredAt }
+    }
+
+    // MARK: Lists
+
+    @discardableResult
+    /// Makes a list and puts `contactIds` on it in one save, so a failed
+    /// save leaves neither an empty list nor half its people behind.
+    public func createList(name: String, template: RuleKind = .keepInTouch, contactIds: [Int64] = []) throws -> OrbitList {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw OrbitError.emptyListName }
+        let now = clock.now()
+        var created: OrbitList?
+        try mutate { d in
+            let order = (d.lists.map(\.sortOrder).max() ?? -1) + 1
+            let list = OrbitList(id: d.takeId(), name: trimmed, sortOrder: order, template: template)
+            d.lists.append(list)
+            try Self.addMembers(contactIds, to: list.id, in: &d, at: now)
+            created = list
+        }
+        return created!
+    }
+
+    /// "How often" (LIST-30): the list runs Keep in touch every `hours`.
+    public func setHowOften(listId: Int64, hours: Int) throws {
+        try mutate { d in
+            guard let i = d.lists.firstIndex(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+            let current = try? Schedule.params(for: Contact.placeholder, on: d.lists[i])
+            let params = RuleParams.keepInTouchEvery(hours, from: current)
+            d.lists[i].template = .keepInTouch
+            d.lists[i].paramsOverrideJSON = try RuleParams.keepInTouch(params).encodedJSON()
+        }
+    }
+
+    /// Adds people to a list. Someone already on it stays where they are.
+    public func add(contactIds: [Int64], toList listId: Int64) throws {
+        let now = clock.now()
+        try mutate { d in try Self.addMembers(contactIds, to: listId, in: &d, at: now) }
+    }
+
+    private static func addMembers(_ contactIds: [Int64], to listId: Int64, in d: inout OrbitData, at now: Date) throws {
+        guard d.lists.contains(where: { $0.id == listId }) else { throw OrbitError.listMissing }
+        for id in contactIds {
+            guard d.contacts.contains(where: { $0.id == id }) else { throw OrbitError.contactMissing }
+            if d.memberships.contains(where: { $0.contactId == id && $0.listId == listId }) { continue }
+            d.memberships.append(Membership(contactId: id, listId: listId, addedAt: now))
+        }
+    }
+
+    public func remove(contactId: Int64, fromList listId: Int64) throws {
+        try mutate { d in
+            let before = d.memberships.count
+            d.memberships.removeAll { $0.contactId == contactId && $0.listId == listId }
+            if d.memberships.count == before { throw OrbitError.membershipMissing }
+        }
+    }
+
+    // MARK: Contacts
+
+    @discardableResult
+    public func importContacts(_ imported: [ImportedContact]) throws -> ContactIngest.Result {
+        var result = ContactIngest.Result()
+        let now = clock.now()
+        try mutate { d in
+            result = ContactIngest.merge(imported, into: &d, normalizer: normalizer, now: now)
+        }
+        return result
+    }
+
+    // MARK: The card's moves (CARD-02)
+
+    /// Later: further out on this list, and one more skip.
+    public func later(contactId: Int64, listId: Int64) throws {
+        let now = clock.now()
+        try mutate { d in
+            guard let i = d.memberships.firstIndex(where: { $0.contactId == contactId && $0.listId == listId }) else {
+                throw OrbitError.membershipMissing
+            }
+            let amount = Schedule.moveAmount(memberCount: d.memberships.filter { $0.listId == listId }.count)
+            d.memberships[i].nextDueAt = Schedule.nextDueAfterLater(d.memberships[i], now: now, amount: amount)
+            d.memberships[i].skipCount += 1
+        }
+    }
+
+    /// Sooner: earlier on this list, never before now. Skips are untouched.
+    public func sooner(contactId: Int64, listId: Int64) throws {
+        let now = clock.now()
+        try mutate { d in
+            guard let i = d.memberships.firstIndex(where: { $0.contactId == contactId && $0.listId == listId }) else {
+                throw OrbitError.membershipMissing
+            }
+            let amount = Schedule.moveAmount(memberCount: d.memberships.filter { $0.listId == listId }.count)
+            d.memberships[i].nextDueAt = Schedule.nextDueAfterSooner(d.memberships[i], now: now, amount: amount)
+        }
+    }
+
+    // MARK: Calls (CALL-08 to CALL-12)
+
+    /// The user tapped Call: remember who, before handing off to the Phone app.
+    public func startCall(contactId: Int64) throws {
+        let now = clock.now()
+        try mutate { d in
+            guard d.contacts.contains(where: { $0.id == contactId }) else { throw OrbitError.contactMissing }
+            d.pendingCall = PendingCall(contactId: contactId, startedAt: now)
+        }
+    }
+
+    /// What to do about the pending call now that Orbit is back in front.
+    /// Nil when there is none.
+    public func returnAction(observation: CallObservation?, policy: CallLoggingPolicy) -> ReturnAction? {
+        guard let pending = data.pendingCall else { return nil }
+        return policy.onReturn(pending: pending, observation: observation, now: clock.now())
+    }
+
+    /// The user answered "Did you reach them?".
+    @discardableResult
+    public func resolvePendingCall(answer: CallAnswer, observation: CallObservation?, policy: CallLoggingPolicy) throws -> CallEvent {
+        guard let pending = data.pendingCall else { throw OrbitError.noPendingCall }
+        return try log(policy.resolve(pending: pending, answer: answer, observation: observation), clearingPending: true)
+    }
+
+    /// Drops the pending call without logging anything.
+    public func discardPendingCall() throws {
+        try mutate { d in d.pendingCall = nil }
+    }
+
+    /// A call made outside Orbit, logged by hand (CALL-12).
+    @discardableResult
+    public func logManualCall(contactId: Int64, at: Date? = nil) throws -> CallEvent {
+        let draft = CallEventDraft(contactId: contactId, occurredAt: at ?? clock.now(), durationSec: 0, direction: .outgoing, source: .manual)
+        return try log(draft, clearingPending: false)
+    }
+
+    /// Stores a call and reschedules the person on every list they are on
+    /// (DOM-06), with skips reset, in one save. An attempt reschedules too:
+    /// the engines give it the short flat cooldown. A call older than the
+    /// person's latest one (a manual entry for last week) is stored as history
+    /// and reschedules nothing: the schedule follows the latest call.
+    @discardableResult
+    public func log(_ draft: CallEventDraft, clearingPending: Bool) throws -> CallEvent {
+        var stored: CallEvent?
+        try mutate { d in
+            guard let contact = d.contacts.first(where: { $0.id == draft.contactId }) else { throw OrbitError.contactMissing }
+            let event = CallEvent(
+                id: d.takeId(),
+                contactId: draft.contactId,
+                occurredAt: draft.occurredAt,
+                direction: draft.direction,
+                durationSec: draft.durationSec,
+                source: draft.source
+            )
+            let latestBefore = d.callEvents.filter { $0.contactId == contact.id }.map(\.occurredAt).max()
+            d.callEvents.append(event)
+            let isLatest = latestBefore.map { event.occurredAt >= $0 } ?? true
+            for i in d.memberships.indices where isLatest && d.memberships[i].contactId == contact.id {
+                guard let list = d.lists.first(where: { $0.id == d.memberships[i].listId }) else { continue }
+                d.memberships[i].nextDueAt = try Schedule.nextDueAfterCall(event, contact: contact, list: list, clock: clock)
+                d.memberships[i].skipCount = 0
+            }
+            if clearingPending { d.pendingCall = nil }
+            stored = event
+        }
+        return stored!
+    }
+
+    // MARK: Saving
+
+    private func mutate(_ change: (inout OrbitData) throws -> Void) throws {
+        var copy = data
+        try change(&copy)
+        try persistence.save(copy)
+        data = copy
+    }
+}
+
+extension Contact {
+    /// A contact with no override, for resolving a list's own params.
+    static let placeholder = Contact(id: 0, phoneNumber: "", normalizedPhone: "", displayName: "", firstSeenAt: .distantPast)
+}

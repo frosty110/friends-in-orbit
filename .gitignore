@@ -8,6 +8,28 @@ android/.idea/
 android/.cxx/
 *.iml
 
+# iOS / Xcode (ios/). Orbit.xcodeproj is generated from ios/project.yml.
+ios/Orbit.xcodeproj/
+ios/OrbitCore/.build/
+ios/OrbitCore/.swiftpm/
+ios/build/
+ios/DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+ios/Pods/
+ios/.build/
+ios/fastlane/report.xml
+ios/fastlane/Preview.html
+ios/fastlane/screenshots/
+ios/fastlane/test_output/
+
+# Apple signing: NEVER commit
+*.p12
+*.mobileprovision
+*.cer
+AuthKey_*.p8
+
 # Signing — NEVER commit
 *.keystore
 *.jks

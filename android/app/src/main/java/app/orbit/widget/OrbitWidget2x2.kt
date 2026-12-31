@@ -45,6 +45,7 @@ class OrbitWidget2x2 : GlanceAppWidget() {
                     NextCallBody(
                         people = snapshot.people,
                         onEmptyTap = actionStartActivity(snapshot.emptyTapIntent),
+                        undoToken = snapshot.undoToken,
                     )
                 }
             }

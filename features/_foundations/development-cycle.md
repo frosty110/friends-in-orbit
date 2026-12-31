@@ -71,6 +71,11 @@ cd android
 python3 ../scripts/check-conventions.py # docs/citation + PII-logging gates
 ```
 
+For the iPhone app, once `ios/Orbit.xcodeproj` exists, `yarn ios:test` from the
+repo root runs its unit tests (see [`ios/README.md`](../../ios/README.md)). The
+conventions script covers Swift under `ios/` too. A cloud session has no Xcode:
+say "Not verified: no Xcode in this environment".
+
 CI additionally enforces a **90% coverage floor on the `domain` layer**
 (`scripts/coverage-summary.py --min-domain 90`) and runs the instrumented suite
 on an emulator (non-blocking). Compose UI changes belong in `androidTest`; pure

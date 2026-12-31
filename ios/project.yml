@@ -1,0 +1,48 @@
+# The iPhone app's Xcode project, as an XcodeGen spec. Orbit.xcodeproj is
+# generated from this file and not committed: a hand-merged project.pbxproj is
+# where Xcode projects go wrong, and this file reviews like any other.
+#
+#   brew install xcodegen
+#   cd ios && xcodegen generate      # or: yarn ios:generate
+#
+# The domain layer is the local Swift package in OrbitCore/, which tests on
+# its own with `swift test`.
+name: Orbit
+options:
+  bundleIdPrefix: io.github.frosty110
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  OrbitCore:
+    path: OrbitCore
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Orbit:
+    type: application
+    platform: iOS
+    sources:
+      - path: Orbit
+    dependencies:
+      - package: OrbitCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.frosty110.orbit
+        PRODUCT_NAME: Orbit
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Orbit
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSContactsUsageDescription: "Orbit reads your contacts on this phone so you can add people to your lists. Nothing leaves your phone."
+        ENABLE_PREVIEWS: YES
+schemes:
+  Orbit:
+    build:
+      targets:
+        Orbit: all

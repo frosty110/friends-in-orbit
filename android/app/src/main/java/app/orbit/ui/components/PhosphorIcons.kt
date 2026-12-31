@@ -8,6 +8,7 @@ import app.orbit.R
 // Phosphor icon name -> VectorDrawable resource. PhIcon reads this map so
 // icons draw synchronously instead of decoding an SVG through Coil.
 internal val PhosphorIcons: Map<String, Int> = mapOf(
+    "arrow-counter-clockwise" to R.drawable.ph_arrow_counter_clockwise,
     "arrow-left" to R.drawable.ph_arrow_left,
     "arrow-right" to R.drawable.ph_arrow_right,
     "bell-slash" to R.drawable.ph_bell_slash,
