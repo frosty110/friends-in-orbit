@@ -28,6 +28,7 @@ final class AppModel {
     private let policy: CallLoggingPolicy = ConfirmOnReturnPolicy()
     private var refreshingContacts = false
     private let nudges = NudgeScheduler()
+    private var replanning: Task<Void, Never>?
     /// The navigation stack's screens past Home. One owner (Code 7): views
     /// push through NavigationLink values, a tapped nudge replaces it.
     var path: [Route] = []
@@ -307,9 +308,18 @@ final class AppModel {
     // MARK: Nudges (NOTIF-10 to NOTIF-13)
 
     /// Hands iOS the nudges the lists ask for now. A failure says so (Code 3).
+    ///
+    /// Replacements run one at a time, each after the one before, and each
+    /// reads the plan when it starts, not when it was asked for. A replace
+    /// suspends between removing and adding, so two running at once could
+    /// interleave and leave a paused list's nudges, or old and new times,
+    /// waiting with iOS. In a chain the last one applies the latest plan.
     func replanNudges() {
-        guard let requests = repository?.nudgeRequests else { return }
-        Task {
+        guard repository != nil else { return }
+        let previous = replanning
+        replanning = Task {
+            await previous?.value
+            guard let requests = repository?.nudgeRequests else { return }
             nudgePermission = await nudges.permission()
             do {
                 try await nudges.replace(with: requests)
