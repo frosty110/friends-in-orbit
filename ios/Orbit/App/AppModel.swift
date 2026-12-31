@@ -360,6 +360,11 @@ final class AppModel {
     func publishWidget() {
         guard let repository else { return }
         do {
+            // Laters tapped on the widget first, so the deck and the next
+            // timeline both reflect them.
+            try widget.takeLaters { requests in
+                if try repository.applyWidgetLaters(requests) > 0 { revision += 1 }
+            }
             try widget.publish(repository.widgetTimeline())
         } catch {
             notice = "Couldn't update the widget. Try again."

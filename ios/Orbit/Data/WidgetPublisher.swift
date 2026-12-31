@@ -43,4 +43,29 @@ final class WidgetPublisher {
         last = timeline
         WidgetCenter.shared.reloadAllTimelines()
     }
+
+    /// Hands the Laters tapped on the widget to `apply` (WIDGET-17) and
+    /// takes out of the queue the ones it applied, coordinated with the
+    /// widget, which adds to the same file. A request the widget adds while
+    /// this runs stays for next time. Throws when `apply` does, leaving
+    /// the queue as it was, so nothing tapped is lost.
+    func takeLaters(_ apply: ([WidgetLaterQueue.Request]) throws -> Void) throws {
+        guard let folder = try fileURL()?.deletingLastPathComponent() else { return }
+        let url = folder.appendingPathComponent(WidgetLaterQueue.fileName)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        var coordinationError: NSError?
+        var failure: Error?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &coordinationError) { url in
+            let queue = WidgetLaterQueue.decoded(try? Data(contentsOf: url))
+            guard !queue.requests.isEmpty else { return }
+            do {
+                try apply(queue.requests)
+                try WidgetLaterQueue().encoded().write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                last = nil // the timeline must be written again
+            } catch {
+                failure = error
+            }
+        }
+        if let error = coordinationError ?? failure { throw error }
+    }
 }

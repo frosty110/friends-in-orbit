@@ -88,7 +88,58 @@ public final class OrbitRepository {
     public func widgetSnapshot(at now: Date? = nil) -> WidgetSnapshot {
         let now = now ?? clock.now()
         let heads = lists.compactMap { list in sequence(listId: list.id, at: now).first.map { (list: list, head: $0) } }
-        return WidgetSnapshot(people: WidgetSurface.people(heads: heads))
+        return WidgetSnapshot(people: WidgetSurface.people(heads: heads, at: now, max: WidgetSnapshot.keptPeople))
+    }
+
+    /// One list's first people, in its queue order (WIDGET-13).
+    public func widgetSnapshot(listId: Int64, at now: Date) -> WidgetSnapshot {
+        WidgetSnapshot(people: sequence(listId: listId, at: now).prefix(WidgetSnapshot.keptPeople).map {
+            WidgetPerson($0, listId: listId, at: now)
+        })
+    }
+
+    private func widgetEntry(at now: Date) -> WidgetTimeline.Entry {
+        WidgetTimeline.Entry(
+            date: now,
+            snapshot: widgetSnapshot(at: now),
+            byList: Dictionary(uniqueKeysWithValues: lists.map { ($0.id, widgetSnapshot(listId: $0.id, at: now)) })
+        )
+    }
+
+    /// Applies the Laters tapped on the widget (WIDGET-17), each as of when
+    /// it was tapped, in one save: on the list a one-list widget follows, or
+    /// on every list the person is on. A person or list gone since is
+    /// skipped, and so is a tap applied before (the queue survived a failed
+    /// clear) or covered by an earlier one in the queue (a double tap that
+    /// raced past the widget's own check). Returns how many memberships
+    /// moved.
+    @discardableResult
+    public func applyWidgetLaters(_ requests: [WidgetLaterQueue.Request]) throws -> Int {
+        guard !requests.isEmpty else { return 0 }
+        let applied = Set(data.appliedWidgetLaters ?? [])
+        var seen: [WidgetLaterQueue.Request] = []
+        var kept: [WidgetLaterQueue.Request] = []
+        for request in requests.sorted(by: { $0.tappedAt < $1.tappedAt }) {
+            defer { seen.append(request) }
+            if applied.contains(request.id) || seen.contains(where: { $0.covers(request) }) { continue }
+            kept.append(request)
+        }
+        var moved = 0
+        try mutate { d in
+            d.appliedWidgetLaters = requests.map(\.id)
+            for request in kept {
+                let active = Set(d.lists.filter { !$0.isArchived }.map(\.id))
+                for i in d.memberships.indices where d.memberships[i].contactId == request.contactId {
+                    let listId = d.memberships[i].listId
+                    guard request.listId.map({ $0 == listId }) ?? active.contains(listId) else { continue }
+                    let amount = Schedule.moveAmount(memberCount: d.memberships.filter { $0.listId == listId }.count)
+                    d.memberships[i].nextDueAt = Schedule.nextDueAfterLater(d.memberships[i], now: request.tappedAt, amount: amount)
+                    d.memberships[i].skipCount += 1
+                    moved += 1
+                }
+            }
+        }
+        return moved
     }
 
     /// The widget's snapshots from `now` to the horizon. It ranks at now, at
@@ -110,12 +161,13 @@ public final class OrbitRepository {
         // second after. A pause is over at its end.
         for m in data.memberships { if let due = m.nextDueAt { instants.insert(due.addingTimeInterval(1)) } }
         for c in data.contacts { if let paused = c.pausedUntil { instants.insert(paused) } }
-        var entries = [WidgetTimeline.Entry(date: now, snapshot: widgetSnapshot(at: now))]
+        var entries = [widgetEntry(at: now)]
         for instant in instants.filter({ $0 > now && $0 <= end }).sorted() {
-            let snapshot = widgetSnapshot(at: instant)
-            if snapshot != entries.last?.snapshot { entries.append(.init(date: instant, snapshot: snapshot)) }
+            let entry = widgetEntry(at: instant)
+            if let last = entries.last, entry.snapshot == last.snapshot, entry.byList == last.byList { continue }
+            entries.append(entry)
         }
-        return WidgetTimeline(entries: entries)
+        return WidgetTimeline(entries: entries, lists: lists.map { .init(id: $0.id, name: $0.name) })
     }
 
     /// When you last spoke: the latest connection, never an attempt. Android's
