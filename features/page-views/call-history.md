@@ -11,7 +11,7 @@
 ## Reached from
 
 - Settings: the "Call history" row
-- Contact detail: "View all calls" in the overflow (one person's calls)
+- Contact detail: "All calls" under the five newest calls (CONTACT-12), or "View all calls" in the overflow (one person's calls)
 
 ## What the user sees
 

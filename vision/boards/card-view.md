@@ -36,7 +36,7 @@ Before and after: [Card view](../before-after/README.md#card-view), [dark](../be
 ## Building blocks
 
 - **The one accent:** the Call button, the only control that dials (CARD-01, rules.md Design 6).
-- **Shared parts** (`ui/components/`): `Avatar`, `OrbitButton`, `LogConnectionSheet`, `OrbitDropdownMenu`, `OrbitInlineNotice`, `InfoTip`, `OrbitSnackbarHost`, `PhIcon`. Screen-local: the swipe frame ([`CardSwipeFrame.kt`](../../android/app/src/main/java/app/orbit/ui/screens/card/CardSwipeFrame.kt)).
+- **Shared parts** (`ui/components/`): `Avatar`, `OrbitButton`, `LogConnectionSheet`, `StatStrip` (the three stats, shared with Contact detail since 2026-12-30), `OrbitDropdownMenu`, `OrbitInlineNotice`, `InfoTip`, `OrbitSnackbarHost`, `PhIcon`. Screen-local: the swipe frame ([`CardSwipeFrame.kt`](../../android/app/src/main/java/app/orbit/ui/screens/card/CardSwipeFrame.kt)).
 - **Gallery previews:** `CardViewContentPreview`, `CardViewContentLongNamesPreview`, `CardViewContentNeverCalledPreview`, `CardViewContentNoMembersPreview`, `CardViewContentSmartNoMembersPreview`, `CardViewContentNothingEligiblePreview`, `CardViewContentCallLogDeniedPreview`, `CardViewContentLoadingPreview`, `CardViewContentErrorPreview`, `CardViewContentBadLinkPreview`, `NotEnoughCallsPanelPreview`, `CardSwipeFramePreview`.
 
 ## Open design work

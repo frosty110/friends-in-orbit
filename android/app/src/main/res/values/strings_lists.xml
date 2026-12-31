@@ -9,7 +9,7 @@
     <!-- ===== Lists manager ===== -->
     <string name="lists_title">Lists</string>
     <string name="lists_new_list">New list</string>
-    <string name="lists_footer_hint">Drag to reorder. Lists higher up show first on home.</string>
+    <string name="lists_footer_hint">Press and hold a list to move it. Lists higher up show first on home.</string>
     <string name="lists_empty_title">No lists yet</string>
     <string name="lists_empty_body">Add a list to start grouping the people you want to stay in touch with.</string>
 
@@ -74,11 +74,6 @@
         <item quantity="one">%1$d\u00A0person</item>
         <item quantity="other">%1$d\u00A0people</item>
     </plurals>
-
-    <!-- A row in the Lists manager. -->
-    <string name="lists_row_reorder">Reorder list</string>
-    <!-- %1$s: the list's name. -->
-    <string name="lists_row_add_people">Add people to %1$s</string>
     <string name="lists_row_more_actions">More actions for %1$s</string>
     <string name="lists_menu_rename">Rename</string>
     <string name="lists_menu_list_settings">List settings</string>

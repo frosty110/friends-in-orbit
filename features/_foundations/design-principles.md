@@ -33,7 +33,7 @@ names; it does not explain. Say a fact once per screen.
 - A fact that every row repeats is said once, or not at all. Call history said "from Book
   club" on every row while every row was on that list; it now names a list only when the rows
   differ in it (LOG-06).
-- A hint for a gesture that cannot happen goes until it can: Lists says "Drag to reorder" only
+- A hint for a gesture that cannot happen goes until it can: Lists says "Press and hold a list to move it" only
   once there are two lists (LIST-33).
 - Helper text is one line, and only where a control is genuinely ambiguous.
 
@@ -60,7 +60,8 @@ sizes on a screen. Space inside a group is smaller than the space between groups
 - Group with space first, a line second and a box last. No card inside a card: inside a card, a
   tinted well with no shadow and no border (Card view's "Usually answers") is the most a group gets.
 - A button that acts on a group sits inside that group's spacing (`spacing.x3`), not the spacing
-  between groups (`spacing.x6`): Contact detail's "Add to lists" (CONTACT-11).
+  between groups (`spacing.x6`). Better still, the group's own line is the control: Contact
+  detail's lists line opens Add to lists (CONTACT-11; a full-width button under it until 2026-12-30).
 - Spare height is shared out, not pooled. Card view's face spreads into three tiers (who, when
   they answer, the numbers) instead of leaving a blank third under the pattern (CARD-12).
 
@@ -106,7 +107,7 @@ changes; a setting has one place.
 
 **Test.** For each control, ask "what does this change?" The answer is the thing right next to it.
 
-- "Add to lists" sits under "On these lists", not under the stats (CONTACT-11).
+- Changing the lists starts from "On these lists", not from under the stats (CONTACT-11).
 - A switch and the settings it governs share a card: "Send nudges" and "When to nudge" were two
   cards under two headings, and are one "Nudges" card now (LIST-32).
 - LIST-25 is the precedent: two sections deciding one nudge time became one.
@@ -158,7 +159,7 @@ The tells to look for in a review. Add a row when a review finds a new one.
 |---|---|---|
 | Explaining the screen on the screen | A sentence that describes the control it sits under | Delete it |
 | Saying it twice | One fact on every row, or one stat with two values on two screens | Say it once, from one definition |
-| A control that can do nothing | "Drag to reorder" with one list; "Archived (0)" | Draw it when it can act |
+| A control that can do nothing | A reorder hint with one list; "Archived (0)" | Draw it when it can act |
 | Seasoning on everything | An icon on some rows of a group and not others; tints with no meaning | One treatment, one meaning |
 | A disclosure shouting | A collapsed header larger than the content around it | Body weight, under the content |
 | Designing for tidy data | Initials, names and labels tested only with "Kai Nakamura" | Test with the owner's real phone book shapes |

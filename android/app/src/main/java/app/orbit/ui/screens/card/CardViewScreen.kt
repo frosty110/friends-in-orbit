@@ -59,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -86,6 +85,8 @@ import app.orbit.ui.components.OrbitScreen
 import app.orbit.ui.components.OrbitScreenMessage
 import app.orbit.ui.components.OrbitSnackbarHost
 import app.orbit.ui.components.PhIcon
+import app.orbit.ui.components.StatEntry
+import app.orbit.ui.components.StatStrip
 import app.orbit.ui.theme.OrbitMotion
 import app.orbit.ui.theme.OrbitTheme
 import app.orbit.ui.theme.orbitCardShadow
@@ -1093,59 +1094,19 @@ private fun StatRow(contact: Contact) {
         // rate is not computable, so "Total calls" is the truthful third stat.
         val none = stringResource(R.string.components_stat_not_enough_calls)
         val never = stringResource(R.string.components_stat_never_called)
-        Stat(
-            stringResource(R.string.card_stat_last_called),
-            contact.lastCalledLabel?.asString() ?: never,
-            Modifier.weight(1f)
-        )
-        Divider(28.dp)
-        Stat(
-            stringResource(R.string.card_stat_avg_length),
-            // The same gate as Contact detail (CONTACT-02), so the card never
-            // states an average the person's page calls too early to say.
-            contact.statedAvgLength?.asString() ?: none,
-            Modifier.weight(1f)
-        )
-        Divider(28.dp)
-        Stat(
-            stringResource(R.string.card_stat_calls),
-            // A count, so "0" for someone never called, as on their page
-            // (CONTACT-02): zero is a fact, not history missing. Until
-            // 2026-12-17 the card said "Not enough calls yet" here.
-            "${contact.totalCalls}",
-            Modifier.weight(1f)
+        StatStrip(
+            listOf(
+                StatEntry(stringResource(R.string.card_stat_last_called), contact.lastCalledLabel?.asString() ?: never),
+                // The same gate as Contact detail (CONTACT-02), so the card never
+                // states an average the person's page calls too early to say.
+                StatEntry(stringResource(R.string.card_stat_avg_length), contact.statedAvgLength?.asString() ?: none),
+                // A count, so "0" for someone never called, as on their page
+                // (CONTACT-02): zero is a fact, not history missing. Until
+                // 2026-12-17 the card said "Not enough calls yet" here.
+                StatEntry(stringResource(R.string.card_stat_calls), "${contact.totalCalls}")
+            )
         )
     }
-}
-
-@Composable
-internal fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-    ) {
-        Text(
-            text = label,
-            style = OrbitTheme.type.timelineAxis.copy(color = OrbitTheme.colors.fgMuted)
-        )
-        Text(
-            text = value,
-            color = OrbitTheme.colors.fg,
-            style = OrbitTheme.type.statValue,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = OrbitTheme.spacing.hair)
-        )
-    }
-}
-
-@Composable
-private fun Divider(height: Dp) {
-    Box(
-        modifier = Modifier
-            .width(1.dp)
-            .height(height)
-            .background(OrbitTheme.colors.lineSoft)
-    )
 }
 
 // Preview fixture for the stateless CardViewContent.

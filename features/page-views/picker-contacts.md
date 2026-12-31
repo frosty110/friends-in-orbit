@@ -13,7 +13,7 @@
 - Home: "Add people" in a card's long-press menu
 - Card view: "Add people" in the list menu, and on the empty deck
 - Browse: "+" in the app bar, and "Add people" on the empty list
-- Lists: "+" on a row
+- Lists: "Add people" in a row's menu, regular lists only (LIST-34)
 - List settings: "Add people" under People
 - Make your first list (onboarding): "Add people"
 - Contact detail: "Re-link" on the orphan banner (Re-link mode)

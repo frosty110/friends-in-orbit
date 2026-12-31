@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -93,8 +94,10 @@ import app.orbit.ui.components.OrbitScreenMessage
 import app.orbit.ui.components.OrbitSnackbarHost
 import app.orbit.ui.components.OrbitTextField
 import app.orbit.ui.components.PauseDurationSheet
+import app.orbit.ui.components.PhIcon
 import app.orbit.ui.components.SectionLabel
 import app.orbit.ui.components.StatEntry
+import app.orbit.ui.components.StatStrip
 import app.orbit.ui.screens.contact.sections.NotesSection
 import app.orbit.ui.screens.contact.sections.RuleOverrideSection
 import app.orbit.ui.screens.contact.sections.UnpauseBanner
@@ -447,6 +450,7 @@ private fun ContactDetailContent(
                     onClearOverride = onClearOverride,
                     onAddRetroactiveNote = onAddRetroactiveNote,
                     onOpenSettings = onOpenSettings,
+                    onViewAllCalls = onViewAllCalls,
                     notesInputFocusRequester = notesInputFocusRequester
                 )
                 is ContactDetailUiState.Orphaned -> Column(modifier = Modifier.fillMaxSize()) {
@@ -500,6 +504,7 @@ private fun ContactDetailContent(
                         onClearOverride = {},
                         onAddRetroactiveNote = { _, _ -> },
                         onOpenSettings = onOpenSettings,
+                        onViewAllCalls = onViewAllCalls,
                         notesInputFocusRequester = null
                     )
                 }
@@ -582,15 +587,34 @@ internal object ContactDetailItemKey {
     const val HERO = "hero"
     const val LISTS = "lists"
     const val STATS = "stats"
-    const val ADD_TO_LISTS = "add-to-lists"
     const val NOTES = "notes"
     const val SCHEDULE = "schedule"
     const val RECENT_CALLS = "recent-calls"
     const val NO_CALLS = "no-calls"
+    const val ALL_CALLS = "all-calls"
     const val BOTTOM_SPACE = "bottom-space"
 }
 
 private const val CONTENT_TYPE_CALL_ROW = "callRow"
+
+/**
+ * How many of the newest calls the page lists before "All calls" (CONTACT-12).
+ * The rest are one tap away in this person's Call history; until 2026-12-30
+ * every recent call was listed and the page ran two and a half screens.
+ */
+internal const val RECENT_CALLS_SHOWN = 5
+
+/**
+ * The Recent calls part of the page's item keys (CONTACT-12): the newest
+ * [RECENT_CALLS_SHOWN] call-event ids, or every id down to [scrollTo] when a
+ * deep link points at an older call (LOG-03), so it is on the page to scroll
+ * to; then [ContactDetailItemKey.ALL_CALLS] when any are left out.
+ */
+internal fun recentCallKeys(callEventIds: List<Long>, scrollTo: Long?): List<Any> {
+    val target = scrollTo?.let { callEventIds.indexOf(it) } ?: -1
+    val shown = maxOf(RECENT_CALLS_SHOWN, target + 1).coerceAtMost(callEventIds.size)
+    return callEventIds.take(shown) + if (shown < callEventIds.size) listOf(ContactDetailItemKey.ALL_CALLS) else emptyList()
+}
 
 @Composable
 private fun ContactBodyLazyColumn(
@@ -645,6 +669,7 @@ private fun ContactBodyLazyColumn(
     onClearOverride: () -> Unit,
     onAddRetroactiveNote: (Long, String) -> Unit,
     onOpenSettings: () -> Unit,
+    onViewAllCalls: () -> Unit,
     notesInputFocusRequester: FocusRequester? = null
 ) {
     val curtain = LocalPrivacyCurtain.current
@@ -672,11 +697,8 @@ private fun ContactBodyLazyColumn(
     val itemKeys: List<Any> = buildList {
         add(ContactDetailItemKey.UNPAUSE_BANNER)
         add(ContactDetailItemKey.HERO)
+        // The lists line is itself the way to change them (CONTACT-11).
         add(ContactDetailItemKey.LISTS)
-        // Under the lists it changes, not under the stats (CONTACT-11): the
-        // button sat between "Usually" and Notes, a screen away from "On
-        // these lists" (design-principles.md, "Give each thing one home").
-        if (onAddToLists != null) add(ContactDetailItemKey.ADD_TO_LISTS)
         add(ContactDetailItemKey.STATS)
         add(ContactDetailItemKey.NOTES)
         if (customScheduleVisible) add(ContactDetailItemKey.SCHEDULE)
@@ -686,7 +708,7 @@ private fun ContactBodyLazyColumn(
             // log; the notice above the stats already says why it is empty.
             if (!callLogDenied) add(ContactDetailItemKey.NO_CALLS)
         } else {
-            addAll(callEventIds)
+            addAll(recentCallKeys(callEventIds, scrollToCallEventId))
         }
         add(ContactDetailItemKey.BOTTOM_SPACE)
     }
@@ -864,30 +886,55 @@ private fun ContactBodyLazyColumn(
                     // "On", which the heading already says. Until 2026-10-08 it
                     // was a wrapping row of Stone chips, one per list; a
                     // read-only chip is a badge (rules.md Design 9).
-                    if (listsOn.isEmpty()) {
-                        // A bare dash read as broken (vision CONTACT-3).
+                    // The line is the way to change the lists (CONTACT-11):
+                    // one row that opens Add to lists, where until 2026-12-30 a
+                    // full-width button sat under a one-line answer. Orphaned
+                    // (onAddToLists null), it only states them.
+                    val listsLine = when {
+                        listsOn.isEmpty() -> stringResource(R.string.contact_not_on_any_list)
+                        curtain -> pluralStringResource(R.plurals.contact_lists_count, listsOn.size, listsOn.size)
+                        else -> listsOn.joinToString(", ")
+                    }
+                    val addLabel = stringResource(R.string.contact_add_to_lists)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = OrbitTheme.spacing.tapMin)
+                            .then(
+                                if (onAddToLists != null) {
+                                    Modifier
+                                        .clip(OrbitTheme.shapes.md)
+                                        .clickable(onClickLabel = addLabel, role = Role.Button) { onAddToLists() }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
+                        // Under the curtain no list name shows, masked or not:
+                        // the count ("2 lists"), as Search and the picker say
+                        // it (PRIV-03). With none, "Not on any list yet": a bare
+                        // dash read as broken (vision CONTACT-3).
                         Text(
-                            text = stringResource(R.string.contact_not_on_any_list),
+                            text = listsLine,
                             style = OrbitTheme.type.body,
-                            color = OrbitTheme.colors.fgMuted
+                            color = if (listsOn.isEmpty()) OrbitTheme.colors.fgMuted else OrbitTheme.colors.fg,
+                            modifier = Modifier.weight(1f)
                         )
-                    } else {
-                        Text(
-                            // Under the curtain no list name shows, masked or
-                            // not: the count ("2 lists"), as Search and the
-                            // picker say it (PRIV-03).
-                            text = if (curtain) {
-                                pluralStringResource(
-                                    R.plurals.contact_lists_count,
-                                    listsOn.size,
-                                    listsOn.size
-                                )
-                            } else {
-                                listsOn.joinToString(", ")
-                            },
-                            style = OrbitTheme.type.body,
-                            color = OrbitTheme.colors.fg
-                        )
+                        if (onAddToLists != null) {
+                            Text(
+                                text = if (listsOn.isEmpty()) addLabel else stringResource(R.string.contact_lists_change),
+                                style = OrbitTheme.type.meta,
+                                color = OrbitTheme.colors.fgMuted,
+                                modifier = Modifier.padding(start = OrbitTheme.spacing.x3)
+                            )
+                            PhIcon(
+                                name = "caret-right",
+                                size = OrbitTheme.spacing.x5 - OrbitTheme.spacing.x1,
+                                tint = OrbitTheme.colors.fgSubtle,
+                                modifier = Modifier.padding(start = OrbitTheme.spacing.x1)
+                            )
+                        }
                     }
                 }
 
@@ -924,39 +971,28 @@ private fun ContactBodyLazyColumn(
                     val averageLength = contact.statedAvgLength?.asString()
                     val longestGap = longestGapLabel?.asString()
                     val usually = contact.bestWindowLabel?.asString()
-                    val stats = buildList {
+                    // The card's three (CONTACT-02): Last call, Average
+                    // length, Total calls side by side, then Longest gap and
+                    // Usually as rows. Until 2026-12-30 all five were rows, a
+                    // screen of label and number.
+                    val strip = buildList {
                         if (lastCall != null || !callLogDenied) {
-                            add(
-                                StatEntry(
-                                    label = stringResource(R.string.contact_stat_last_call),
-                                    value = lastCall ?: neverCalled
-                                )
-                            )
+                            add(StatEntry(stringResource(R.string.contact_stat_last_call), lastCall ?: neverCalled))
                         }
-                        add(
-                            StatEntry(
-                                label = stringResource(R.string.contact_stat_total_calls),
-                                value = contact.totalCalls.toString()
+                        if (averageLength != null || !callLogDenied) {
+                            add(StatEntry(stringResource(R.string.contact_stat_average_length), averageLength ?: notEnoughCalls))
+                        }
+                        add(StatEntry(stringResource(R.string.contact_stat_total_calls), contact.totalCalls.toString()))
+                    }
+                    StatStrip(entries = strip, modifier = Modifier.padding(vertical = OrbitTheme.spacing.x3))
+                    if (longestGap != null || !callLogDenied) {
+                        HorizontalDivider(color = OrbitTheme.colors.line, thickness = 1.dp)
+                        ContactStatsPanel(
+                            stats = listOf(
+                                StatEntry(stringResource(R.string.contact_stat_longest_gap), longestGap ?: notEnoughCalls)
                             )
                         )
-                        if (averageLength != null || !callLogDenied) {
-                            add(
-                                StatEntry(
-                                    label = stringResource(R.string.contact_stat_average_length),
-                                    value = averageLength ?: notEnoughCalls
-                                )
-                            )
-                        }
-                        if (longestGap != null || !callLogDenied) {
-                            add(
-                                StatEntry(
-                                    label = stringResource(R.string.contact_stat_longest_gap),
-                                    value = longestGap ?: notEnoughCalls
-                                )
-                            )
-                        }
                     }
-                    ContactStatsPanel(stats = stats)
                     if (usually != null || !callLogDenied) {
                         HorizontalDivider(
                             color = OrbitTheme.colors.line,
@@ -964,24 +1000,6 @@ private fun ContactBodyLazyColumn(
                         )
                         UsuallyStatRow(value = usually ?: notEnoughCalls)
                     }
-                }
-
-                // BULK-06: "Add to lists" entry to the reverse picker.
-                // Absent when the contact is orphaned (edit affordances are off per
-                // the orphan banner copy).
-                ContactDetailItemKey.ADD_TO_LISTS -> {
-                    // The group's inside spacing, smaller than the space
-                    // between groups, so it reads as part of the lists.
-                    Spacer(Modifier.height(OrbitTheme.spacing.x3))
-                    OrbitButton(
-                        text = stringResource(R.string.contact_add_to_lists),
-                        onClick = { onAddToLists?.invoke() },
-                        // Secondary: the hero Call button is the screen's one
-                        // terracotta element (rules.md design rule 5).
-                        variant = OrbitButtonVariant.Secondary,
-                        leadingIcon = "user-plus",
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
 
                 // NOTE-01: Notes journaling section. Read-only while the
@@ -1030,6 +1048,27 @@ private fun ContactBodyLazyColumn(
                     Spacer(Modifier.height(OrbitTheme.spacing.x6))
                     SectionEyebrow(stringResource(R.string.contact_section_recent_calls))
                     Spacer(Modifier.height(OrbitTheme.spacing.x3))
+                }
+
+                // CONTACT-12: the rest of the calls, in this person's Call
+                // history (the overflow's "View all calls" goes there too). No
+                // count: the page holds only the newest 50 events, attempts
+                // included, so a number here could disagree with Total calls.
+                ContactDetailItemKey.ALL_CALLS -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = OrbitTheme.spacing.tapMin)
+                        .clip(OrbitTheme.shapes.md)
+                        .clickable(role = Role.Button, onClick = onViewAllCalls)
+                ) {
+                    Text(
+                        text = stringResource(R.string.contact_all_calls),
+                        style = OrbitTheme.type.body,
+                        color = OrbitTheme.colors.fg,
+                        modifier = Modifier.weight(1f)
+                    )
+                    PhIcon(name = "caret-right", size = OrbitTheme.spacing.x5 - OrbitTheme.spacing.x1, tint = OrbitTheme.colors.fgSubtle)
                 }
 
                 ContactDetailItemKey.NO_CALLS -> Text(
@@ -1366,13 +1405,17 @@ internal val previewState: ContactDetailUiState.Ready = ContactDetailUiState.Rea
 
 /** The stateless screen over a state, as the previews and the screen tests render it. */
 @Composable
-internal fun ContactDetailPreviewHost(state: ContactDetailUiState) {
+internal fun ContactDetailPreviewHost(
+    state: ContactDetailUiState,
+    onAddToLists: () -> Unit = {},
+    onViewAllCalls: () -> Unit = {}
+) {
     OrbitTheme {
         ContactDetailContent(
             state = state,
             snackbarHostState = SnackbarHostState(),
             onBack = {},
-            onAddToLists = {},
+            onAddToLists = onAddToLists,
             onDraftChange = {},
             onAddNote = {},
             onDeleteNote = {},
@@ -1382,7 +1425,7 @@ internal fun ContactDetailPreviewHost(state: ContactDetailUiState) {
             onPauseContact = {},
             onUnpauseContact = {},
             onUnpauseNow = {},
-            onViewAllCalls = {},
+            onViewAllCalls = onViewAllCalls,
             onRetry = {},
             onRelink = {},
             onArchive = {},

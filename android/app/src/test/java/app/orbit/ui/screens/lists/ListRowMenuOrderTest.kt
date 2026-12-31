@@ -32,10 +32,11 @@ class ListRowMenuOrderTest {
 
     private val resources = ApplicationProvider.getApplicationContext<Application>().resources
 
-    private fun actions(notificationsEnabled: Boolean = true) = listRowMenuActions(
+    private fun actions(notificationsEnabled: Boolean = true, onAddPeople: (() -> Unit)? = null) = listRowMenuActions(
         resources = resources,
         listName = "Inner orbit",
         notificationsEnabled = notificationsEnabled,
+        onAddPeople = onAddPeople,
         onRename = {},
         onConfigure = {},
         onToggleNudges = {},
@@ -86,5 +87,17 @@ class ListRowMenuOrderTest {
             archive.supporting,
         )
         assertTrue(archive.supporting!!.contains("Inner orbit"))
+    }
+
+    // LIST-34: "Add people" leads, in Home's words, for a list filled by hand;
+    // it was the row's "+" until 2026-12-30. A smart list passes no callback.
+    @Test
+    fun `add people leads when the list takes people by hand`() {
+        val labels = actions(onAddPeople = {}).map { it.label }
+        assertEquals(
+            listOf("Add people", "Rename", "List settings", "Pause nudges", "Move up", "Move down", "Archive"),
+            labels,
+        )
+        assertEquals(resources.getString(R.string.home_menu_add_people), labels.first())
     }
 }

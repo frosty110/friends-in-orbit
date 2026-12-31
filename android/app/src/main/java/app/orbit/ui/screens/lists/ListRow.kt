@@ -3,6 +3,8 @@ package app.orbit.ui.screens.lists
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,7 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,10 +45,16 @@ import app.orbit.ui.util.asString
  * Reorderable list-row composable for Lists Manager.
  *
  * Layout:
- *   ⠿  name                       +   ...
- *   |  rhythm or rule · count         |
- *   |                                 +-- overflow ([listRowMenuActions])
- *   +-- drag handle (own touch region)
+ *   name                            ...
+ *   rhythm or rule · count           |
+ *                                    +-- overflow ([listRowMenuActions])
+ *
+ * Press and hold the row to move it: [dragHandleModifier] is the caller's
+ * `Modifier.longPressDraggableHandle()` and sits on the whole row (LIST-34).
+ * Until 2026-12-30 every row also drew a six-dot drag handle and a "+" for
+ * Add people, three small targets side by side; Add people is now the menu's
+ * first entry, as on Home's long-press menu, and Move up / Move down stay in
+ * the menu for TalkBack and keyboards, which cannot press and hold to drag.
  *
  * The second line ([listRowMeta]) is the list's rhythm as its interval
  * ("Every 14 days", "Every 3 days" for a Late night list, "Every day";
@@ -60,12 +72,6 @@ import app.orbit.ui.util.asString
  * "List settings" and opens List settings, while [onClick] on the row opens
  * the list's deck (LIST-23): two destinations, so the screen wires them to
  * two callbacks.
- *
- * The drag handle owns its own [Box] with
- * [dragHandleModifier] (caller passes `Modifier.draggableHandle()` from the
- * sh.calvin.reorderable scope). The handle's clickable surface does NOT
- * inherit the row-level `clickable` — its 48x48dp touch region consumes drag
- * gestures so a tap on the handle never opens the row.
  *
  * The caller wraps each ReorderableItem content with
  * `Modifier.animateItem()` (NOT the older deprecated placement-animation API).
@@ -91,30 +97,31 @@ fun ListRow(
     // under the privacy curtain (it showed through on Lists until 2026-10-05).
     val shownName = if (LocalPrivacyCurtain.current) stringResource(R.string.components_curtain_list) else tile.name
     // Resolved here: the semantics blocks below are not composable.
-    val reorderDescription = stringResource(R.string.lists_row_reorder)
-    val addContactsDescription = stringResource(R.string.lists_row_add_people, shownName)
     val moreActionsDescription = stringResource(R.string.lists_row_more_actions, shownName)
+    // LIST-34: a press held as long as a long press is the drag's, never a
+    // tap. `clickable` fires on release however long the press, so a hold to
+    // move a list, let go without moving, opened it. How long the finger was
+    // down is read from the pointer events themselves, in the Initial pass,
+    // before `clickable` handles the release.
+    val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    val press = remember { PressLength() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.lists_row_open), onClick = onClick)
-            .padding(horizontal = OrbitTheme.spacing.x4, vertical = OrbitTheme.spacing.x3),
-    ) {
-        // Drag handle — own 48dp touch region.
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = dragHandleModifier
-                .defaultMinSize(minWidth = OrbitTheme.spacing.tapMin, minHeight = OrbitTheme.spacing.tapMin)
-                .semantics { contentDescription = reorderDescription },
-        ) {
-            PhIcon(
-                name = "dots-six-vertical",
-                size = OrbitTheme.spacing.x5 - OrbitTheme.spacing.x1, // 16dp visual; tap region stays 48dp
-                tint = OrbitTheme.colors.fgSubtle,
+            .then(dragHandleModifier)
+            .pointerInput(Unit) { trackPressLength(press) }
+            .clickable(onClickLabel = stringResource(R.string.lists_row_open)) {
+                if (press.heldMs < longPressMs) onClick()
+            }
+            // The menu's 16dp dots sit on the 16dp margin: the end padding gives
+            // back the space their 48dp target has around them.
+            .padding(
+                start = OrbitTheme.spacing.x4,
+                end = OrbitTheme.spacing.x4 - (OrbitTheme.spacing.tapMin - (OrbitTheme.spacing.x5 - OrbitTheme.spacing.x1)) / 2
             )
-        }
-        Spacer(Modifier.width(OrbitTheme.spacing.x2))
+            .padding(vertical = OrbitTheme.spacing.x3),
+    ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = shownName,
@@ -128,31 +135,14 @@ fun ListRow(
             )
         }
         Spacer(Modifier.width(OrbitTheme.spacing.x2))
-        // BULK-05 — "Add contacts" entry. Trailing "+" affordance on
-        // each active list row; routes to Routes.pickContacts(listId, "add").
-        // Optional (null on archived rows / smart lists where membership is
-        // rule-derived, not user-curated).
-        if (onAddContacts != null && tile.type != ListType.SMART) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .defaultMinSize(minWidth = OrbitTheme.spacing.tapMin, minHeight = OrbitTheme.spacing.tapMin)
-                    .clickable(onClick = onAddContacts)
-                    .semantics { contentDescription = addContactsDescription },
-            ) {
-                PhIcon(
-                    name = "plus",
-                    size = OrbitTheme.spacing.x5 - OrbitTheme.spacing.x1,
-                    tint = OrbitTheme.colors.fgMuted,
-                )
-            }
-        }
         // Overflow "..." menu — own touch region, parent row clickable does not consume.
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .defaultMinSize(minWidth = OrbitTheme.spacing.tapMin, minHeight = OrbitTheme.spacing.tapMin)
-                .clickable { menuExpanded = true }
+                // The row's drag covers the dots too: a hold on them lifts
+                // the row and must not also open the menu (LIST-34).
+                .clickable { if (press.heldMs < longPressMs) menuExpanded = true }
                 .semantics { contentDescription = moreActionsDescription },
         ) {
             PhIcon(
@@ -167,6 +157,9 @@ fun ListRow(
                     resources = LocalContext.current.resources,
                     listName = shownName,
                     notificationsEnabled = tile.notificationsEnabled,
+                    // BULK-05: a smart list's people come from its rule, so it
+                    // offers no Add people.
+                    onAddPeople = onAddContacts?.takeIf { tile.type != ListType.SMART },
                     onRename = onRename,
                     onConfigure = onConfigure,
                     onToggleNudges = onToggleNudges,
@@ -176,6 +169,30 @@ fun ListRow(
                 ),
             )
         }
+    }
+}
+
+/** How long the press in progress on a row has been held (LIST-34); 0 between presses. */
+internal class PressLength {
+    var heldMs: Long = 0L
+}
+
+/** Records into [press] how long the press in progress is held, without consuming anything; 0 once it ends. */
+internal suspend fun PointerInputScope.trackPressLength(press: PressLength) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        press.heldMs = 0L
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+            press.heldMs = change.uptimeMillis - down.uptimeMillis
+            if (!change.pressed) break
+        }
+        // The release's own Final pass, after the row's and the menu's
+        // clickables have read it in Main: forget the press, so a click that
+        // comes with no touch (TalkBack, a keyboard, Voice Access) is never
+        // judged by an earlier hold.
+        awaitPointerEvent(PointerEventPass.Final)
+        press.heldMs = 0L
     }
 }
 
@@ -224,18 +241,23 @@ internal fun listRowMeta(summary: ListRowSummary?, memberCount: Int): UiText {
  * purpose: Lists is the full manager and Home the convenience surface for the
  * same list, and the spec holds the two menus to the same labels (LIST-23).
  * Pausing a list's nudges used to be possible from Home but not from here.
+ * "Add people" leads for a list you fill by hand, as it does on Home.
  */
 internal fun listRowMenuActions(
     resources: Resources,
     listName: String,
     notificationsEnabled: Boolean,
+    onAddPeople: (() -> Unit)? = null,
     onRename: () -> Unit,
     onConfigure: () -> Unit,
     onToggleNudges: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onArchive: () -> Unit,
-): List<OrbitMenuAction> = listOf(
+): List<OrbitMenuAction> = listOfNotNull(
+    // First, as on Home's long-press menu and with its words (LIST-34); the
+    // row's "+" until 2026-12-30.
+    onAddPeople?.let { OrbitMenuAction(label = resources.getString(R.string.home_menu_add_people), onClick = it) },
     OrbitMenuAction(label = resources.getString(R.string.lists_menu_rename), onClick = onRename),
     OrbitMenuAction(label = resources.getString(R.string.lists_menu_list_settings), onClick = onConfigure),
     OrbitMenuAction(

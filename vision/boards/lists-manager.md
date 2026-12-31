@@ -15,7 +15,7 @@
 
 *Left: JVM gallery render (`PreviewGalleryTest`, light, 411dp, font scale 1.0) at `783a964`, 2026-10-05 (`ListsManagerContentPreview`, which is the empty state). Right: the June 2026 row menu, stale: the menu is Orbit-themed and reads Rename, List settings, Pause nudges, Move up, Move down, then Archive below a divider.*
 
-**There is no picture of Lists with lists on it.** What a row shows (the page view is canonical): a drag handle, the name, a second line of what the list does and who is on it ("Every 14 days · 12 people", "Recently added · 30 days · 4 people"), a "+" and a three-dots button. No count pill and no Smart list chip since 2026-10-08 (rules.md Design 9).
+**There is no picture of Lists with lists on it.** What a row shows (the page view is canonical): the rows form one card; each has the name, a second line of what the list does and who is on it ("Every 14 days · 12 people", "Recently added · 30 days · 4 people"), and a three-dots button whose menu leads with Add people; press and hold a row to move it (LIST-34; until 2026-12-30 a drag handle and a "+" sat on each row). No count pill and no Smart list chip since 2026-10-08 (rules.md Design 9).
 
 Before and after: [Lists](../before-after/README.md#lists).
 

@@ -18,6 +18,7 @@
 Drift since the render:
 - 2026-10-06: the overflow menu (View all calls, Pause or Unpause, Open in Contacts, Ignore or Unignore) and a status line under the number ("Paused until 12 Oct", "Ignored", "Archived").
 - 2026-10-08: "On these lists" is one line of names, not chips; Recent calls have no direction icon, and a phone call reads "Outgoing · 11 min" (CONTACT-09, rules.md Design 9).
+- 2026-12-30: the lists line is one row that opens Add to lists ("Change"), replacing the button under it (CONTACT-11); Last call, Average length and Total calls sit side by side in the card's `StatStrip`, then Longest gap and Usually; Recent calls lists the five newest, then "All calls" (CONTACT-12).
 
 Before and after: [Contact detail](../before-after/README.md#contact-detail).
 
@@ -37,7 +38,7 @@ Before and after: [Contact detail](../before-after/README.md#contact-detail).
 ## Building blocks
 
 - **The one accent:** "Call" (rules.md Design 6). In the not-found state, "Go back".
-- **Shared parts** (`ui/components/`): `Avatar`, `OrbitButton`, `LogConnectionSheet`, `PauseDurationSheet`, `ContactStatsPanel`, `OrbitTextField`, `OrbitDropdownMenu`, `InfoTip`, `OrbitInlineNotice`, `SectionLabel`, `OrbitSnackbarHost`. Screen-local sections in [`screens/contact/sections/`](../../android/app/src/main/java/app/orbit/ui/screens/contact/sections/), among them the notes and the unpause banner.
+- **Shared parts** (`ui/components/`): `Avatar`, `OrbitButton`, `LogConnectionSheet`, `PauseDurationSheet`, `StatStrip`, `ContactStatsPanel`, `OrbitTextField`, `OrbitDropdownMenu`, `InfoTip`, `OrbitInlineNotice`, `SectionLabel`, `OrbitSnackbarHost`. Screen-local sections in [`screens/contact/sections/`](../../android/app/src/main/java/app/orbit/ui/screens/contact/sections/), among them the notes and the unpause banner.
 - **Gallery previews:** `ContactDetailContentPreview`, `ContactDetailNewPersonPreview`, `ContactDetailIgnoredPreview`, `ContactDetailOrphanedPreview`, `ContactDetailCurtainPreview`, `ContactDetailCallLogDeniedPreview`, `ContactDetailNotFoundPreview`, `ContactDetailErrorPreview`, `EmptyContactShellPreview`, and the notes, unpause banner and rule override section previews.
 
 ## Open design work
