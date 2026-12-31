@@ -41,7 +41,16 @@ struct CardView: View {
     private func deck(now: Date) -> some View {
         let sequence = model.sequence(listId: listId, at: now)
         Group {
-            if model.memberCount(listId: listId) == 0 {
+            if model.list(listId)?.isArchived == true {
+                // Archived from this deck's settings: it is out of your orbit
+                // (LIST-24), so it surfaces no one until restored.
+                MessageView(
+                    heading: "This list is archived.",
+                    message: "It brings no one up while it's archived. Everyone is still on it.",
+                    actionTitle: "Restore list",
+                    action: { model.restore(listId: listId) }
+                )
+            } else if model.memberCount(listId: listId) == 0 {
                 emptyList
             } else if let head = sequence.first {
                 if head.isDue(at: now) {

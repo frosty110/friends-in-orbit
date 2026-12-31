@@ -10,8 +10,10 @@ struct ListsView: View {
     var body: some View {
         List {
             Section {
+                // LIST-23: a list opens its cards, everywhere. Its settings are
+                // in the deck's menu, and on a long press here.
                 ForEach(model.lists) { list in
-                    NavigationLink(value: Route.listSettings(list.id)) {
+                    NavigationLink(value: Route.list(list.id)) {
                         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
                             Text(list.name)
                                 .font(OrbitTheme.Typography.body)
@@ -21,6 +23,9 @@ struct ListsView: View {
                                 .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
                         }
                         .frame(minHeight: OrbitTheme.tapMinimum)
+                    }
+                    .contextMenu {
+                        NavigationLink("List settings", value: Route.listSettings(list.id))
                     }
                 }
                 Button("New list") { creating = true }
