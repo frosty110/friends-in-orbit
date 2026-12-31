@@ -88,18 +88,24 @@ struct NextCallView: View {
                 // button of its own. Only Call dials (WIDGET-08), so the
                 // whole widget opens the list's cards, one tap from Call.
                 VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                    UpNextLabel()
+                    WidgetAvatar(name: lead.name, size: 40)
                     Spacer(minLength: 0)
-                    PersonName(name: lead.name, lines: 3)
+                    UpNextLabel()
+                    PersonName(name: lead.name, lines: 2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .widgetURL(WidgetLinks.list(lead.listId))
             } else {
                 HStack(spacing: OrbitTheme.Spacing.s4) {
+                    // The face and the name are one link to the list's cards
+                    // (WIDGET-08); only Call dials.
                     Link(destination: WidgetLinks.list(lead.listId)) {
-                        VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                            UpNextLabel()
-                            PersonName(name: lead.name, lines: 2)
+                        HStack(spacing: OrbitTheme.Spacing.s4) {
+                            WidgetAvatar(name: lead.name, size: 56)
+                            VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                                UpNextLabel()
+                                PersonName(name: lead.name, lines: 2)
+                            }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     }
@@ -203,6 +209,17 @@ struct CallSuggestionsView: View {
 
 // MARK: Pieces
 
+/// The app's avatar (WIDGET-11). Its letters are as private as the name, so
+/// iOS hides them on a locked phone too.
+struct WidgetAvatar: View {
+    let name: String
+    let size: CGFloat
+
+    var body: some View {
+        Avatar(name: name, size: size).privacySensitive()
+    }
+}
+
 struct UpNextLabel: View {
     var body: some View {
         Text("Up next")
@@ -235,7 +252,7 @@ struct CallLink: View {
     var body: some View {
         Link(destination: WidgetLinks.call(person)) {
             Label("Call", systemImage: "phone.fill")
-                .font(OrbitTheme.Typography.body.weight(.semibold))
+                .font(OrbitTheme.Typography.bodyWeight(.semibold))
                 .foregroundStyle(OrbitTheme.Colors.onAccent)
                 .padding(.horizontal, OrbitTheme.Spacing.s4)
                 .frame(minWidth: OrbitTheme.tapMinimum, minHeight: OrbitTheme.tapMinimum)

@@ -52,6 +52,7 @@ struct HomeView: View {
             case .lists: ListsView()
             case .listSettings(let id): ListSettingsView(listId: id)
             case .settings: SettingsView()
+            case .week(let id): WeekView(listId: id)
             }
         }
         .sheet(isPresented: $creatingList) {
@@ -66,7 +67,15 @@ private struct ListCard: View {
     let list: OrbitList
 
     var body: some View {
-        let now = Date()
+        // The strip's seven days end today, so read the clock each minute:
+        // Home left open past midnight moves on with it.
+        TimelineView(.everyMinute) { context in
+            card(now: context.date)
+        }
+    }
+
+    @ViewBuilder
+    private func card(now: Date) -> some View {
         let sequence = model.sequence(listId: list.id, at: now)
         let next = sequence.first
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
@@ -88,8 +97,13 @@ private struct ListCard: View {
                     .font(OrbitTheme.Typography.body)
                     .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
             }
-            WeekRow(days: model.week(listId: list.id))
-                .padding(.top, OrbitTheme.Spacing.s2)
+            // The strip opens the Week screen, on this week (HOME-15).
+            NavigationLink(value: Route.week(list.id)) {
+                WeekRow(days: model.week(listId: list.id, today: now))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("See your week")
+            .padding(.top, OrbitTheme.Spacing.s2)
         }
         .padding(OrbitTheme.Spacing.s5)
         .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum, alignment: .leading)
@@ -194,7 +208,8 @@ private struct WeekRow: View {
         let busiest = days.map(\.totalSeconds).max() ?? 0
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
             HStack(spacing: OrbitTheme.Spacing.s3) {
-                Text("Last 7 days")
+                Label("See your week", systemImage: "chevron.right")
+                    .labelStyle(TrailingIcon())
                     .font(OrbitTheme.Typography.label)
                     .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
                 Spacer()
@@ -207,7 +222,7 @@ private struct WeekRow: View {
                     let isToday = index == days.count - 1
                     GridRow {
                         Text(isToday ? "Today" : day.start.formatted(.dateTime.weekday(.abbreviated).day()))
-                            .font(OrbitTheme.Typography.label.weight(isToday ? .semibold : .medium))
+                            .font(OrbitTheme.Typography.labelWeight(isToday ? .semibold : .medium))
                             .foregroundStyle(isToday ? OrbitTheme.Colors.foreground : OrbitTheme.Colors.foregroundMuted)
                             .lineLimit(1)
                             .fixedSize()
@@ -266,6 +281,16 @@ private struct LegendKey: View {
             Text(label)
                 .font(OrbitTheme.Typography.label)
                 .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
+        }
+    }
+}
+
+/// Text, then its icon: "See your week ›".
+private struct TrailingIcon: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: OrbitTheme.Spacing.s1) {
+            configuration.title
+            configuration.icon.imageScale(.small)
         }
     }
 }

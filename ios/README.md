@@ -119,8 +119,8 @@ yarn ios:open       # generate, then open in Xcode
 yarn ios:build      # generate, then build for the simulator
 ```
 
-The theme names Inter, the app's typeface, but the font files are not bundled
-yet, so text falls back to the system font until a later step adds them.
+Inter, the app's typeface, is bundled in `ios/Orbit/Resources/Fonts` (the same files as
+Android's `res/font`, with their OFL licence) and registered for the app and the widget.
 
 ## Verifying
 

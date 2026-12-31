@@ -54,7 +54,9 @@ struct CardView: View {
                 emptyList
             } else if let head = sequence.first {
                 if head.isDue(at: now) {
+                    // A new person is a new card: its drag starts at rest.
                     PersonCard(person: head)
+                        .id(head.contact.id)
                 } else {
                     quiet(upNext: head, now: now)
                 }
@@ -81,14 +83,29 @@ struct CardView: View {
 }
 
 /// The face of the card: who, when you last spoke, and the three actions.
+///
+/// Swipe left for Later, right for Sooner (card-view README). The Later and
+/// Sooner buttons fly the card off the same way, then make the same one
+/// move (CARD-08), so they show that the card can be swiped. With Reduce
+/// Motion on, the move lands at once and nothing flies (Design 8).
 private struct PersonCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let person: SequencedContact
+    @State private var offset: CGFloat = 0
+    @State private var flying = false
+    @State private var moves = 0
+
+    private enum Move { case later, sooner }
+    /// How far a drag must go to count, in points.
+    private static let threshold: CGFloat = 110
 
     var body: some View {
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s5) {
             Spacer(minLength: OrbitTheme.Spacing.s4)
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                Avatar(name: person.contact.displayName, size: 88)
+                    .padding(.bottom, OrbitTheme.Spacing.s2)
                 // The face opens details and never dials (card-view README).
                 NavigationLink(value: Route.contact(person.contact.id)) {
                     Text(person.contact.displayName)
@@ -106,15 +123,23 @@ private struct PersonCard: View {
             .padding(OrbitTheme.Spacing.s6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(OrbitTheme.Colors.surface, in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.extraLarge))
+            .offset(x: offset)
+            .rotationEffect(.degrees(Double(offset) / 30), anchor: .bottom)
+            .gesture(drag)
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(named: "Later") { fly(.later) }
+            .accessibilityAction(named: "Sooner") { fly(.sooner) }
+            .accessibilityAction(named: "Call") { model.call(person.contact) }
+            .sensoryFeedback(.impact(weight: .light), trigger: moves)
 
             Spacer()
 
             Button("Call \(person.contact.displayName)") { model.call(person.contact) }
                 .buttonStyle(AccentButtonStyle())
             HStack(spacing: OrbitTheme.Spacing.s3) {
-                Button("Later") { model.later(person) }
+                Button("Later") { fly(.later) }
                     .buttonStyle(QuietButtonStyle())
-                Button("Sooner") { model.sooner(person) }
+                Button("Sooner") { fly(.sooner) }
                     .buttonStyle(QuietButtonStyle())
             }
             Button("Log a connection") { model.logManualCall(person.contact) }
@@ -123,6 +148,55 @@ private struct PersonCard: View {
                 .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum)
         }
         .padding(OrbitTheme.Spacing.s5)
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onChanged { value in
+                guard !flying else { return }
+                offset = value.translation.width
+            }
+            .onEnded { value in
+                guard !flying else { return }
+                // A flick counts as well as a long drag.
+                let reach = abs(value.translation.width) > abs(value.predictedEndTranslation.width) / 2
+                    ? value.translation.width : value.predictedEndTranslation.width / 2
+                if reach <= -Self.threshold {
+                    fly(.later)
+                } else if reach >= Self.threshold {
+                    fly(.sooner)
+                } else {
+                    withAnimation(reduceMotion ? nil : OrbitTheme.Motion.base) { offset = 0 }
+                }
+            }
+    }
+
+    /// Flies the card off, then makes the move once.
+    private func fly(_ move: Move) {
+        guard !flying else { return }
+        flying = true
+        moves += 1
+        let commit = {
+            var settle = Transaction()
+            settle.disablesAnimations = true
+            withTransaction(settle) {
+                switch move {
+                case .later: model.later(person)
+                case .sooner: model.sooner(person)
+                }
+                offset = 0
+                flying = false
+            }
+        }
+        if reduceMotion {
+            commit()
+            return
+        }
+        withAnimation(.easeIn(duration: 0.22)) {
+            offset = move == .later ? -700 : 700
+        } completion: {
+            commit()
+        }
     }
 
     private var lastLine: String {

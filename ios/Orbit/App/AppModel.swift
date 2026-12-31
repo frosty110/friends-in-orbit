@@ -66,12 +66,16 @@ final class AppModel {
 
     /// The list's week row (HOME-15): the seven days ending today, with the
     /// calls of the people on the list.
-    func week(listId: Int64) -> [RhythmDay] {
+    func week(listId: Int64, today: Date) -> [RhythmDay] {
+        Rhythm.week(calls: listCalls(listId: listId), today: today)
+    }
+
+    /// Every call with someone on the list, for its strip and its Week screen.
+    func listCalls(listId: Int64) -> [CallEvent] {
         _ = revision
         guard let repository else { return [] }
         let members = Set(repository.memberships(listId: listId).map(\.contactId))
-        let calls = repository.data.callEvents.filter { members.contains($0.contactId) }
-        return Rhythm.week(calls: calls, today: Date())
+        return repository.data.callEvents.filter { members.contains($0.contactId) }
     }
 
     func lastSpokeAt(contactId: Int64) -> Date? { _ = revision; return repository?.lastSpokeAt(contactId: contactId) }
@@ -170,15 +174,55 @@ final class AppModel {
 
     func later(_ person: SequencedContact) {
         let name = person.contact.displayName
-        if attempt("Couldn't move \(name) to later. Try again.", { try $0.later(contactId: person.contact.id, listId: person.membership.listId) }) {
-            notice = "\(name) moved to later."
+        var done: OrbitRepository.Move?
+        if attempt("Couldn't move \(name) to later. Try again.", { done = try $0.later(contactId: person.contact.id, listId: person.membership.listId) }), let done {
+            offerUndo("\(name) moved to later.", done)
         }
     }
 
     func sooner(_ person: SequencedContact) {
         let name = person.contact.displayName
-        if attempt("Couldn't move \(name) sooner. Try again.", { try $0.sooner(contactId: person.contact.id, listId: person.membership.listId) }) {
-            notice = "\(name) moved sooner."
+        var done: OrbitRepository.Move?
+        if attempt("Couldn't move \(name) sooner. Try again.", { done = try $0.sooner(contactId: person.contact.id, listId: person.membership.listId) }), let done {
+            offerUndo("\(name) moved sooner.", done)
+        }
+    }
+
+    // MARK: Undo (CARD-02)
+
+    /// The newest move's Undo. It belongs to the notice that offered it, so
+    /// a newer notice (or a newer move) takes it away, and only the newest
+    /// move can be undone.
+    private(set) var undoOffer: UndoOffer?
+
+    struct UndoOffer: Equatable {
+        let id = UUID()
+        let notice: String
+        let move: OrbitRepository.Move
+    }
+
+    /// The Undo for the notice showing now, if it has one.
+    var currentUndo: UndoOffer? {
+        guard let undoOffer, undoOffer.notice == notice else { return nil }
+        return undoOffer
+    }
+
+    private func offerUndo(_ text: String, _ move: OrbitRepository.Move) {
+        notice = text
+        undoOffer = UndoOffer(notice: text, move: move)
+    }
+
+    func undo(_ offer: UndoOffer) {
+        guard offer == undoOffer, let repository else { return }
+        undoOffer = nil
+        notice = nil
+        do {
+            var undone = false
+            try perform { _ in undone = try repository.undo(offer.move) }
+            if !undone { notice = "Can't undo that now. Something changed since." }
+        } catch {
+            notice = "Couldn't undo that. Try again."
+            undoOffer = UndoOffer(notice: notice!, move: offer.move)
         }
     }
 

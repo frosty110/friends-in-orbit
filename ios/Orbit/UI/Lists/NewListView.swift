@@ -97,7 +97,8 @@ struct ContactPickerView: View {
             Button {
                 if chosen.contains(contact.id) { chosen.remove(contact.id) } else { chosen.insert(contact.id) }
             } label: {
-                HStack {
+                HStack(spacing: OrbitTheme.Spacing.s3) {
+                    Avatar(name: contact.displayName, size: 36)
                     Text(contact.displayName)
                         .font(OrbitTheme.Typography.body)
                         .foregroundStyle(OrbitTheme.Colors.foreground)
