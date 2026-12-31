@@ -52,6 +52,7 @@ struct NewListView: View {
                 }
             }
         }
+        .showsNotices()
     }
 }
 

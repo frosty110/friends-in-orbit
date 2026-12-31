@@ -10,20 +10,10 @@ struct CardView: View {
     @State private var addingPeople = false
 
     var body: some View {
-        let sequence = model.sequence(listId: listId)
-        let now = Date()
-        Group {
-            if model.memberCount(listId: listId) == 0 {
-                emptyList
-            } else if let head = sequence.first {
-                if head.isDue(at: now) {
-                    PersonCard(person: head)
-                } else {
-                    quiet(upNext: head, now: now)
-                }
-            } else {
-                quiet(upNext: nil, now: now)
-            }
+        // Re-read the clock each minute, so a quiet deck turns into the next
+        // person's card when they come due without leaving the screen.
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            deck(now: context.date)
         }
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
         .navigationTitle(model.list(listId)?.name ?? "")
@@ -36,6 +26,25 @@ struct CardView: View {
         .sheet(isPresented: $addingPeople) {
             ContactPickerView(title: "Add people", excludingListId: listId) { ids in
                 model.add(contactIds: ids, to: listId)
+            }
+            .showsNotices()
+        }
+    }
+
+    @ViewBuilder
+    private func deck(now: Date) -> some View {
+        let sequence = model.sequence(listId: listId)
+        Group {
+            if model.memberCount(listId: listId) == 0 {
+                emptyList
+            } else if let head = sequence.first {
+                if head.isDue(at: now) {
+                    PersonCard(person: head)
+                } else {
+                    quiet(upNext: head, now: now)
+                }
+            } else {
+                quiet(upNext: nil, now: now)
             }
         }
     }

@@ -28,6 +28,28 @@ struct NoticeBar: View {
     }
 }
 
+/// Shows the model's notice at the bottom of this view. Every sheet applies
+/// it too, since a sheet covers the root's bar and a failure there must still
+/// be seen (Code 3).
+struct ShowsNotices: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom) {
+                if let notice = model.notice {
+                    NoticeBar(text: notice) { model.notice = nil }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(OrbitTheme.Motion.base, value: model.notice)
+    }
+}
+
+extension View {
+    func showsNotices() -> some View { modifier(ShowsNotices()) }
+}
+
 /// A heading and a sentence, for empty and error states.
 struct MessageView: View {
     let heading: String

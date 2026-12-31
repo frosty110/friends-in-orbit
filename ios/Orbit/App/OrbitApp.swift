@@ -31,13 +31,7 @@ struct RootView: View {
             }
         }
         .tint(OrbitTheme.Colors.accent)
-        .safeAreaInset(edge: .bottom) {
-            if let notice = model.notice {
-                NoticeBar(text: notice) { model.notice = nil }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(OrbitTheme.Motion.base, value: model.notice)
+        .showsNotices()
         .confirmationDialog(
             confirmTitle,
             isPresented: Binding(
