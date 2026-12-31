@@ -13,8 +13,11 @@ struct BrowseView: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = context.date
             let sequence = model.sequence(listId: listId, at: now)
-            let shown = query.isEmpty ? sequence : sequence.filter {
-                $0.contact.displayName.localizedCaseInsensitiveContains(query)
+            // Number before filtering, so a search keeps each person's place
+            // in the queue (BROWSE-07).
+            let numbered = Array(zip(1..., sequence))
+            let shown = query.isEmpty ? numbered : numbered.filter {
+                $0.1.contact.displayName.localizedCaseInsensitiveContains(query)
             }
             Group {
                 if sequence.isEmpty {
@@ -23,9 +26,9 @@ struct BrowseView: View {
                     MessageView(heading: "Nothing matches.", message: "Try another name.", actionTitle: "Clear search") { query = "" }
                 } else {
                     List {
-                        ForEach(Array(shown.enumerated()), id: \.element.contact.id) { index, person in
+                        ForEach(shown, id: \.1.contact.id) { number, person in
                             NavigationLink(value: Route.contact(person.contact.id)) {
-                                BrowseRow(number: index + 1, person: person, now: now)
+                                BrowseRow(number: number, person: person, now: now)
                             }
                             .swipeActions {
                                 Button("Remove", role: .destructive) {
