@@ -192,11 +192,15 @@ public enum WidgetSurface {
 }
 
 extension WidgetPerson {
-    /// `now` is the instant the order was taken at: a due time equal to it
-    /// is "due now" and stored as nil (see `dueAt`).
+    /// A cold start (no stored due time and no call at all) is the
+    /// engine's "due now" (cooldownNextDue's `return now`) and is stored as
+    /// nil (see `dueAt`). Equality with the instant is not the test: a
+    /// stored due time landing on an hourly instant would read as nil there
+    /// and split the timeline.
     public init(_ head: SequencedContact, listId: Int64, at now: Date) {
+        let coldStart = head.membership.nextDueAt == nil && head.lastCalledAt == nil
         self.init(contactId: head.contact.id, listId: listId, name: head.contact.displayName,
-                  dueAt: head.nextDueAt == now ? nil : head.nextDueAt, lastCalledAt: head.lastCalledAt)
+                  dueAt: coldStart ? nil : head.nextDueAt, lastCalledAt: head.lastCalledAt)
     }
 }
 
