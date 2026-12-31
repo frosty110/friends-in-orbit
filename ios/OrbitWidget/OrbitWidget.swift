@@ -45,6 +45,7 @@ struct SnapshotProvider: TimelineProvider {
     static func read() -> WidgetSnapshot {
         let url = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup)?
+            .appendingPathComponent(WidgetSnapshot.folderName, isDirectory: true)
             .appendingPathComponent(WidgetSnapshot.fileName)
         return WidgetSnapshot.decoded(url.flatMap { try? Data(contentsOf: $0) })
     }
@@ -119,10 +120,63 @@ struct CallSuggestionsWidget: Widget {
 }
 
 struct CallSuggestionsView: View {
+    @Environment(\.widgetFamily) private var family
     let snapshot: WidgetSnapshot
 
     var body: some View {
         if let lead = snapshot.people.first {
+            if family == .systemMedium {
+                medium(lead)
+            } else {
+                large(lead)
+            }
+        } else {
+            AllQuiet()
+        }
+    }
+
+    /// A medium widget is about 158 points tall, too short for three
+    /// stacked 48-point rows, so the lead sits on the left with Call under
+    /// the name and the others stack on the right (WIDGET-07).
+    private func medium(_ lead: WidgetPerson) -> some View {
+        HStack(alignment: .top, spacing: OrbitTheme.Spacing.s4) {
+            VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                Link(destination: WidgetLinks.list(lead.listId)) {
+                    VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
+                        UpNextLabel()
+                        PersonName(name: lead.name, lines: 2)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                CallLink(person: lead)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if snapshot.people.count > 1 {
+                VStack(alignment: .leading, spacing: 0) {
+                    others
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// The others open their list's cards, one tap from Call. One accent
+    /// element per widget: the lead's Call (Design 5).
+    private var others: some View {
+        ForEach(Array(snapshot.people.dropFirst().enumerated()), id: \.offset) { _, person in
+            Link(destination: WidgetLinks.list(person.listId)) {
+                Text(person.name)
+                    .font(OrbitTheme.Typography.body)
+                    .foregroundStyle(OrbitTheme.Colors.foregroundSoft)
+                    .lineLimit(1)
+                    .privacySensitive()
+                    .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum, alignment: .leading)
+            }
+        }
+    }
+
+    private func large(_ lead: WidgetPerson) -> some View {
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s3) {
                 HStack(spacing: OrbitTheme.Spacing.s4) {
                     Link(destination: WidgetLinks.list(lead.listId)) {
@@ -134,23 +188,9 @@ struct CallSuggestionsView: View {
                     }
                     CallLink(person: lead)
                 }
-                // The others open their list's cards, one tap from Call. One
-                // accent element per widget: the lead's Call (Design 5).
-                ForEach(Array(snapshot.people.dropFirst().enumerated()), id: \.offset) { _, person in
-                    Link(destination: WidgetLinks.list(person.listId)) {
-                        Text(person.name)
-                            .font(OrbitTheme.Typography.body)
-                            .foregroundStyle(OrbitTheme.Colors.foregroundSoft)
-                            .lineLimit(1)
-                            .privacySensitive()
-                            .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum, alignment: .leading)
-                    }
-                }
+                others
                 Spacer(minLength: 0)
             }
-        } else {
-            AllQuiet()
-        }
     }
 }
 

@@ -27,7 +27,10 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     public static let empty = WidgetSnapshot(people: [])
     public static let appGroup = "group.io.github.frosty110.orbit"
-    public static let fileName = "widget-snapshot.json"
+    /// In the App Group folder: Widget/snapshot.json, a folder kept out of
+    /// backups.
+    public static let folderName = "Widget"
+    public static let fileName = "snapshot.json"
     /// "Call suggestions" shows the lead and up to two more (WIDGET-02).
     public static let maxPeople = 3
 

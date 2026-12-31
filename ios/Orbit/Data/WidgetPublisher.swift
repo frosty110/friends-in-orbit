@@ -13,21 +13,33 @@ import WidgetKit
 final class WidgetPublisher {
     private var last: WidgetSnapshot?
 
-    private var fileURL: URL? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup)?
-            .appendingPathComponent(WidgetSnapshot.fileName)
+    /// A folder of its own, kept out of backups like Orbit's data file
+    /// (`FilePersistence.standard()`): the snapshot holds names, and the
+    /// local-only promise (privacy-and-lock) covers this copy too.
+    private func fileURL() throws -> URL? {
+        guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup) else { return nil }
+        var folder = group.appendingPathComponent(WidgetSnapshot.folderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        return folder.appendingPathComponent(WidgetSnapshot.fileName)
     }
 
     /// Throws when the write fails, so the caller can say so (Code 3). A
     /// build without the App Group (an unsigned simulator build) has no
     /// shared folder and no widget to feed, so there is nothing to write.
     func publish(_ snapshot: WidgetSnapshot) throws {
-        guard snapshot != last, let fileURL else { return }
+        guard snapshot != last, var fileURL = try fileURL() else { return }
         // Readable after the first unlock, so the widget can draw on a
         // locked phone; the names on it are marked private, so iOS hides
         // them while it is locked.
         try snapshot.encoded().write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // An atomic write replaces the file, which drops its own flag, so
+        // set it again; the folder's flag already covers it.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try fileURL.setResourceValues(values)
         last = snapshot
         WidgetCenter.shared.reloadAllTimelines()
     }
