@@ -1,6 +1,6 @@
 # Orbit for iPhone
 
-**Status:** in progress, step 5 of the plan below.
+**Status:** in progress, step 6 of the plan below.
 **Last reviewed:** 2026-12-30
 
 Native SwiftUI, iOS 17 and later, iPhone only. It reads the same product
@@ -92,11 +92,13 @@ checker in the same commit.
 4. **Done (PR 31):** Home for real: first run (contacts, then a first
    list), one card per list with its next person, and the week row (HOME-15).
    Not yet: the Week screen, so the rows don't open anything.
-5. **Done in this step:** Browse (one list in order, with search),
+5. **Done (PR 32):** Browse (one list in order, with search),
    Contact detail, Call history, Lists (rename, How often, archive and
    restore) and Settings (contacts access, About). Each spec's iOS line
    says what is not ported yet.
-6. Notifications and widgets.
+6. Notifications and widgets. **Nudges done in this step:** each list's
+   days and times, sent as repeating notifications that name no one (iOS
+   can't run code at the slot to pick a person). The widget is next.
 
 Each step updates this list and the feature specs it touches.
 

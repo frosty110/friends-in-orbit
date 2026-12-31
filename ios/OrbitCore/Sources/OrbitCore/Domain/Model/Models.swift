@@ -75,6 +75,12 @@ public struct OrbitList: Codable, Equatable, Identifiable, Sendable {
     public var template: RuleKind
     /// A per-list override, in RuleParams JSON (LIST-04). "How often" writes it.
     public var paramsOverrideJSON: String?
+    /// The nudge days and times, in Android's JSON (NOTIF-10); nil means the
+    /// default, every day at 10:00.
+    public var nudgeScheduleJSON: String?
+    /// "Send nudges" off. Optional so files saved before nudges existed still
+    /// read; nil means nudges are on.
+    public var nudgesPaused: Bool?
 
     public init(
         id: Int64,
@@ -82,7 +88,9 @@ public struct OrbitList: Codable, Equatable, Identifiable, Sendable {
         sortOrder: Int,
         isArchived: Bool = false,
         template: RuleKind = .keepInTouch,
-        paramsOverrideJSON: String? = nil
+        paramsOverrideJSON: String? = nil,
+        nudgeScheduleJSON: String? = nil,
+        nudgesPaused: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -90,7 +98,12 @@ public struct OrbitList: Codable, Equatable, Identifiable, Sendable {
         self.isArchived = isArchived
         self.template = template
         self.paramsOverrideJSON = paramsOverrideJSON
+        self.nudgeScheduleJSON = nudgeScheduleJSON
+        self.nudgesPaused = nudgesPaused
     }
+
+    public var sendsNudges: Bool { nudgesPaused != true }
+    public var nudgeSchedule: NudgeSchedule { NudgeSchedule.fromStoredJSON(nudgeScheduleJSON) }
 }
 
 /// A person's place on one list, mirroring Android's `ListMembershipEntity`.
