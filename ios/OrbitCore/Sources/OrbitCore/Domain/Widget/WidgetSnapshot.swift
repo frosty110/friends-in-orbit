@@ -7,10 +7,13 @@ public struct WidgetPerson: Codable, Equatable, Sendable {
     /// (WIDGET-08).
     public let listId: Int64
     public let name: String
-    /// Their place in their list's order at this entry (SurfaceOrder's
-    /// keys), so the widget can rank a replacement head across lists after
-    /// a Later without opening Orbit's data. Nil in files written before
-    /// these were kept.
+    /// Their place in their list's order (SurfaceOrder's keys), so the
+    /// widget can rank a replacement head across lists after a Later
+    /// without opening Orbit's data. A nil `dueAt` means "due now": a
+    /// never-called, never-moved person's due time is the instant it is
+    /// asked, so storing it would make every hourly entry differ and the
+    /// timeline stop collapsing unchanged ones; the widget reads it as the
+    /// time it draws. Files written before these keys also read as nil.
     public let dueAt: Date?
     public let lastCalledAt: Date?
 
@@ -146,7 +149,7 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
             }
         }
         let ranked = heads.sorted { a, b in
-            let aDue = a.person.dueAt ?? .distantPast, bDue = b.person.dueAt ?? .distantPast
+            let aDue = a.person.dueAt ?? now, bDue = b.person.dueAt ?? now
             if aDue != bDue { return aDue < bDue }
             let aLast = a.person.lastCalledAt ?? .distantPast, bLast = b.person.lastCalledAt ?? .distantPast
             if aLast != bLast { return aLast < bLast }
@@ -172,7 +175,7 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
 /// entry per person. ADR 0008's time-of-day weight is 1 for every list since
 /// no list has active hours (LIST-25), so it is left out.
 public enum WidgetSurface {
-    public static func people(heads: [(list: OrbitList, head: SequencedContact)], max: Int = WidgetSnapshot.maxPeople) -> [WidgetPerson] {
+    public static func people(heads: [(list: OrbitList, head: SequencedContact)], at now: Date, max: Int = WidgetSnapshot.maxPeople) -> [WidgetPerson] {
         let ranked = heads.enumerated().sorted { a, b in
             if SurfaceOrder.isOrderedBefore(a.element.head, b.element.head) { return true }
             if SurfaceOrder.isOrderedBefore(b.element.head, a.element.head) { return false }
@@ -182,15 +185,18 @@ public enum WidgetSurface {
         var people: [WidgetPerson] = []
         for (_, entry) in ranked where people.count < max {
             guard seen.insert(entry.head.contact.id).inserted else { continue }
-            people.append(WidgetPerson(entry.head, listId: entry.list.id))
+            people.append(WidgetPerson(entry.head, listId: entry.list.id, at: now))
         }
         return people
     }
 }
 
 extension WidgetPerson {
-    public init(_ head: SequencedContact, listId: Int64) {
-        self.init(contactId: head.contact.id, listId: listId, name: head.contact.displayName, dueAt: head.nextDueAt, lastCalledAt: head.lastCalledAt)
+    /// `now` is the instant the order was taken at: a due time equal to it
+    /// is "due now" and stored as nil (see `dueAt`).
+    public init(_ head: SequencedContact, listId: Int64, at now: Date) {
+        self.init(contactId: head.contact.id, listId: listId, name: head.contact.displayName,
+                  dueAt: head.nextDueAt == now ? nil : head.nextDueAt, lastCalledAt: head.lastCalledAt)
     }
 }
 

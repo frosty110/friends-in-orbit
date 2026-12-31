@@ -88,13 +88,13 @@ public final class OrbitRepository {
     public func widgetSnapshot(at now: Date? = nil) -> WidgetSnapshot {
         let now = now ?? clock.now()
         let heads = lists.compactMap { list in sequence(listId: list.id, at: now).first.map { (list: list, head: $0) } }
-        return WidgetSnapshot(people: WidgetSurface.people(heads: heads, max: WidgetSnapshot.keptPeople))
+        return WidgetSnapshot(people: WidgetSurface.people(heads: heads, at: now, max: WidgetSnapshot.keptPeople))
     }
 
     /// One list's first people, in its queue order (WIDGET-13).
     public func widgetSnapshot(listId: Int64, at now: Date) -> WidgetSnapshot {
         WidgetSnapshot(people: sequence(listId: listId, at: now).prefix(WidgetSnapshot.keptPeople).map {
-            WidgetPerson($0, listId: listId)
+            WidgetPerson($0, listId: listId, at: now)
         })
     }
 
