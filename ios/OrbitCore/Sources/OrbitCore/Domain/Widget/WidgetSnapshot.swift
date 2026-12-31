@@ -34,6 +34,15 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public static let fileName = "snapshot.json"
     /// "Call suggestions" shows the lead and up to two more (WIDGET-02).
     public static let maxPeople = 3
+    /// How many are kept, so a few Laters on the widget still leave someone
+    /// to show before Orbit next runs (WIDGET-17).
+    public static let keptPeople = 6
+
+    /// The people still to show once those moved to later on the widget,
+    /// and not yet applied by the app, are taken out.
+    public func hiding(_ contactIds: Set<Int64>) -> WidgetSnapshot {
+        contactIds.isEmpty ? self : WidgetSnapshot(people: people.filter { !contactIds.contains($0.contactId) })
+    }
 
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }
 
@@ -54,16 +63,36 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 public struct WidgetTimeline: Codable, Equatable, Sendable {
     public struct Entry: Codable, Equatable, Sendable {
         public let date: Date
+        /// "Every list": each list's head, ranked across lists.
         public let snapshot: WidgetSnapshot
-        public init(date: Date, snapshot: WidgetSnapshot) {
+        /// One list's queue, for a widget set to follow that list
+        /// (WIDGET-13): its first people in Browse's order.
+        public let byList: [Int64: WidgetSnapshot]
+        public init(date: Date, snapshot: WidgetSnapshot, byList: [Int64: WidgetSnapshot] = [:]) {
             self.date = date
             self.snapshot = snapshot
+            self.byList = byList
+        }
+    }
+
+    /// A list a widget can follow, for Widget settings' picker.
+    public struct ListChoice: Codable, Equatable, Sendable {
+        public let id: Int64
+        public let name: String
+        public init(id: Int64, name: String) {
+            self.id = id
+            self.name = name
         }
     }
 
     /// Oldest first; each differs from the one before it.
     public var entries: [Entry]
-    public init(entries: [Entry]) { self.entries = entries }
+    /// The active lists, in Lists order (WIDGET-13's choices).
+    public var lists: [ListChoice]
+    public init(entries: [Entry], lists: [ListChoice] = []) {
+        self.entries = entries
+        self.lists = lists
+    }
 
     public static let empty = WidgetTimeline(entries: [])
     /// How far ahead the app ranks. Two days covers a Later (one day, or
@@ -74,7 +103,19 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
     /// What to show at `now`: the last entry dated at or before it, or the
     /// first one when the clock reads earlier than every entry.
     public func snapshot(at now: Date) -> WidgetSnapshot {
-        entries.last { $0.date <= now }?.snapshot ?? entries.first?.snapshot ?? .empty
+        entry(at: now)?.snapshot ?? .empty
+    }
+
+    /// One list's people at `now`. Nil when the list is no longer active
+    /// (archived or deleted): the widget then asks for another list rather
+    /// than fall back to every list (WIDGET-13).
+    public func snapshot(at now: Date, listId: Int64) -> WidgetSnapshot? {
+        guard lists.contains(where: { $0.id == listId }) else { return nil }
+        return entry(at: now)?.byList[listId] ?? .empty
+    }
+
+    public func entry(at now: Date) -> Entry? {
+        entries.last { $0.date <= now } ?? entries.first
     }
 
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }
@@ -105,5 +146,43 @@ public enum WidgetSurface {
             people.append(WidgetPerson(contactId: entry.head.contact.id, listId: entry.list.id, name: entry.head.contact.displayName))
         }
         return people
+    }
+}
+
+/// Laters tapped on the widget, waiting for Orbit to apply them (WIDGET-17).
+/// The widget can't open Orbit's data, so it writes the tap here, in the
+/// App Group folder, and hides the person at once; the app applies each
+/// move, as of when it was tapped, the next time it runs.
+public struct WidgetLaterQueue: Codable, Equatable, Sendable {
+    public struct Request: Codable, Equatable, Sendable {
+        public let contactId: Int64
+        /// The list a one-list widget follows; nil on an every-list widget,
+        /// which moves the person on every list they are on, or the same
+        /// name could come straight back from another list.
+        public let listId: Int64?
+        public let tappedAt: Date
+        public init(contactId: Int64, listId: Int64?, tappedAt: Date) {
+            self.contactId = contactId
+            self.listId = listId
+            self.tappedAt = tappedAt
+        }
+    }
+
+    public var requests: [Request]
+    public init(requests: [Request] = []) { self.requests = requests }
+
+    public static let fileName = "laters.json"
+
+    /// The people the widget hides until Orbit applies their moves. A move
+    /// goes at least a day, so after a day the request no longer hides.
+    public func hidden(at now: Date) -> Set<Int64> {
+        Set(requests.filter { now.timeIntervalSince($0.tappedAt) < 24 * 3600 }.map(\.contactId))
+    }
+
+    public func encoded() throws -> Data { try JSONEncoder().encode(self) }
+
+    public static func decoded(_ data: Data?) -> WidgetLaterQueue {
+        guard let data, let queue = try? JSONDecoder().decode(WidgetLaterQueue.self, from: data) else { return WidgetLaterQueue() }
+        return queue
     }
 }

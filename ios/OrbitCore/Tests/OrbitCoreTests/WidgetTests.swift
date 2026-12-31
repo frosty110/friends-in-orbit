@@ -44,12 +44,12 @@ final class WidgetTests: XCTestCase {
     }
 
     func testArchivedListsAndTheLimitAreRespected() throws {
-        let ids = try seed(["Ana", "Ben", "Cy", "Dee", "Eve"])
+        let ids = try seed(["Ana", "Ben", "Cy", "Dee", "Eve", "Fay", "Gus", "Hal"])
         let archived = try repo.createList(name: "Old", contactIds: [ids[0]])
         try repo.setArchived(archived.id, true)
-        for i in 1 ..< 5 { _ = try repo.createList(name: "L\(i)", contactIds: [ids[i]]) }
+        for i in 1 ..< 8 { _ = try repo.createList(name: "L\(i)", contactIds: [ids[i]]) }
         let people = repo.widgetSnapshot().people
-        XCTAssertEqual(people.count, WidgetSnapshot.maxPeople)
+        XCTAssertEqual(people.count, WidgetSnapshot.keptPeople)
         XCTAssertFalse(people.contains { $0.name == "Ana" })
     }
 
@@ -92,5 +92,50 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(WidgetTimeline.decoded(try timeline.encoded()), timeline)
         XCTAssertEqual(WidgetTimeline.decoded(nil), .empty)
         XCTAssertEqual(timeline.snapshot(at: T0.addingTimeInterval(-60)), snapshot)
+    }
+
+    // MARK: Widget settings and Later (WIDGET-13, WIDGET-17)
+
+    func testAOneListWidgetShowsThatListsQueueAndAnArchivedListAsksForAnother() throws {
+        let ids = try seed(["Ana", "Ben", "Cy"])
+        let family = try repo.createList(name: "Family", contactIds: [ids[0], ids[1]])
+        let friends = try repo.createList(name: "Friends", contactIds: [ids[2]])
+        try repo.later(contactId: ids[0], listId: family.id)
+        let timeline = repo.widgetTimeline(from: T0)
+        XCTAssertEqual(timeline.lists.map(\.name), ["Family", "Friends"])
+        XCTAssertEqual(timeline.snapshot(at: T0, listId: family.id)?.people.map(\.name), ["Ben", "Ana"])
+        XCTAssertEqual(timeline.snapshot(at: T0, listId: friends.id)?.people.map(\.name), ["Cy"])
+
+        try repo.setArchived(family.id, true)
+        XCTAssertNil(repo.widgetTimeline(from: T0).snapshot(at: T0, listId: family.id))
+        XCTAssertNil(repo.widgetTimeline(from: T0).snapshot(at: T0, listId: 999))
+    }
+
+    func testAWidgetLaterHidesThePersonForADay() {
+        let queue = WidgetLaterQueue(requests: [.init(contactId: 1, listId: nil, tappedAt: T0)])
+        XCTAssertEqual(queue.hidden(at: T0.addingTimeInterval(60)), [1])
+        XCTAssertEqual(queue.hidden(at: T0.addingTimeInterval(25 * 3600)), [])
+        let snapshot = WidgetSnapshot(people: [WidgetPerson(contactId: 1, listId: 1, name: "Ana"), WidgetPerson(contactId: 2, listId: 1, name: "Ben")])
+        XCTAssertEqual(snapshot.hiding([1]).people.map(\.name), ["Ben"])
+        XCTAssertEqual(WidgetLaterQueue.decoded(try? queue.encoded()), queue)
+        XCTAssertEqual(WidgetLaterQueue.decoded(nil), WidgetLaterQueue())
+    }
+
+    func testTheAppAppliesWidgetLatersOnEveryListOrOne() throws {
+        let ids = try seed(["Ana"])
+        let family = try repo.createList(name: "Family", contactIds: ids)
+        let friends = try repo.createList(name: "Friends", contactIds: ids)
+        func due(_ listId: Int64) -> Date? { repo.data.memberships.first { $0.contactId == ids[0] && $0.listId == listId }?.nextDueAt }
+
+        // An every-list widget moves her on both lists, as of the tap.
+        XCTAssertEqual(try repo.applyWidgetLaters([.init(contactId: ids[0], listId: nil, tappedAt: T0)]), 2)
+        XCTAssertEqual(due(family.id), T0.addingTimeInterval(24 * 3600))
+        XCTAssertEqual(due(friends.id), T0.addingTimeInterval(24 * 3600))
+
+        // A one-list widget moves her on that list only.
+        let later = T0.addingTimeInterval(48 * 3600)
+        XCTAssertEqual(try repo.applyWidgetLaters([.init(contactId: ids[0], listId: friends.id, tappedAt: later)]), 1)
+        XCTAssertEqual(due(family.id), T0.addingTimeInterval(24 * 3600))
+        XCTAssertEqual(due(friends.id), later.addingTimeInterval(24 * 3600))
     }
 }

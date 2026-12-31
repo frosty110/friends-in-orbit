@@ -1,10 +1,12 @@
+import AppIntents
 import OrbitCore
 import SwiftUI
 import WidgetKit
 
 /// Orbit's home-screen widgets, the iPhone port of WIDGET-01 and WIDGET-02.
-/// They only read the snapshot the app writes (WIDGET-03); they never open
-/// Orbit's data file and never write.
+/// They read the timeline the app writes (WIDGET-03) and never open Orbit's
+/// data file. Their one write is Later (WIDGET-17), which goes into a queue
+/// in the App Group folder for the app to apply.
 @main
 struct OrbitWidgets: WidgetBundle {
     var body: some Widget {
@@ -13,48 +15,177 @@ struct OrbitWidgets: WidgetBundle {
     }
 }
 
-struct SnapshotEntry: TimelineEntry {
-    let date: Date
-    let snapshot: WidgetSnapshot
+// MARK: Files in the App Group folder
+
+enum WidgetFiles {
+    static var folder: URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup)?
+            .appendingPathComponent(WidgetSnapshot.folderName, isDirectory: true)
+    }
+
+    static func readTimeline() -> WidgetTimeline {
+        WidgetTimeline.decoded(folder.flatMap { try? Data(contentsOf: $0.appendingPathComponent(WidgetSnapshot.fileName)) })
+    }
+
+    static func readLaters() -> WidgetLaterQueue {
+        WidgetLaterQueue.decoded(folder.flatMap { try? Data(contentsOf: $0.appendingPathComponent(WidgetLaterQueue.fileName)) })
+    }
+
+    /// Adds a Later to the queue, coordinated with the app, which takes
+    /// requests out of the same file when it applies them.
+    static func appendLater(_ request: WidgetLaterQueue.Request) throws {
+        guard let folder else { throw CocoaError(.fileNoSuchFile) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(WidgetLaterQueue.fileName)
+        var coordinationError: NSError?
+        var writeError: Error?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &coordinationError) { url in
+            var queue = WidgetLaterQueue.decoded(try? Data(contentsOf: url))
+            queue.requests.append(request)
+            do {
+                try queue.encoded().write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                var target = url
+                try target.setResourceValues(values)
+            } catch {
+                writeError = error
+            }
+        }
+        if let error = coordinationError ?? writeError { throw error }
+    }
 }
 
-/// Reads the app's timeline. The app asks for a redraw whenever it changes
-/// (WIDGET-05) and rewrites it each time it comes to the front.
-struct SnapshotProvider: TimelineProvider {
-    static let sample = WidgetSnapshot(people: [
+// MARK: Widget settings (WIDGET-12 to WIDGET-16)
+
+/// A list a widget can follow, or "Every list".
+struct ListEntity: AppEntity {
+    static let everyListId = "all"
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "List"
+    static var defaultQuery = ListQuery()
+
+    let id: String
+    let name: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+    var listId: Int64? { id == Self.everyListId ? nil : Int64(id) }
+
+    static let everyList = ListEntity(id: everyListId, name: "Every list")
+}
+
+/// "Every list", then each active list in Lists order (WIDGET-13).
+struct ListQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [ListEntity] {
+        let all = try await suggestedEntities()
+        return identifiers.compactMap { id in all.first { $0.id == id } }
+    }
+
+    func suggestedEntities() async throws -> [ListEntity] {
+        [ListEntity.everyList] + WidgetFiles.readTimeline().lists.map { ListEntity(id: String($0.id), name: $0.name) }
+    }
+
+    func defaultResult() async -> ListEntity? { .everyList }
+}
+
+/// Two settings per placed widget, and deliberately no more (WIDGET-12).
+struct WidgetSettingsIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Widget settings"
+    static var description = IntentDescription("Choose who this widget suggests.")
+
+    @Parameter(title: "Suggest people from")
+    var list: ListEntity?
+
+    @Parameter(title: "Show names and faces", default: true)
+    var showNames: Bool
+}
+
+// MARK: Later (WIDGET-17)
+
+/// Later on the widget: hides the lead at once and queues the move, which
+/// Orbit applies, as of the tap, the next time it runs. It opens nothing.
+struct LaterIntent: AppIntent {
+    static var title: LocalizedStringResource = "Later"
+    static var isDiscoverable = false
+
+    @Parameter(title: "Person")
+    var contactId: Int
+
+    /// The followed list, or -1 on an every-list widget.
+    @Parameter(title: "List")
+    var listId: Int
+
+    init() {}
+
+    init(contactId: Int64, listId: Int64?) {
+        self.contactId = Int(contactId)
+        self.listId = Int(listId ?? -1)
+    }
+
+    func perform() async throws -> some IntentResult {
+        try WidgetFiles.appendLater(.init(
+            contactId: Int64(contactId),
+            listId: listId < 0 ? nil : Int64(listId),
+            tappedAt: Date()
+        ))
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+// MARK: Timeline
+
+struct OrbitEntry: TimelineEntry {
+    let date: Date
+    /// Nil when the widget follows a list that is archived or deleted.
+    let people: [WidgetPerson]?
+    let followsList: Int64?
+    let showNames: Bool
+}
+
+struct Provider: AppIntentTimelineProvider {
+    static let sample = [
         WidgetPerson(contactId: 0, listId: 0, name: "Alex Rivera"),
         WidgetPerson(contactId: 0, listId: 0, name: "Sam Okafor"),
         WidgetPerson(contactId: 0, listId: 0, name: "Jo Lin"),
-    ])
+    ]
 
-    func placeholder(in context: Context) -> SnapshotEntry {
-        SnapshotEntry(date: Date(), snapshot: Self.sample)
+    func placeholder(in context: Context) -> OrbitEntry {
+        OrbitEntry(date: Date(), people: Self.sample, followsList: nil, showNames: true)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
+    func snapshot(for configuration: WidgetSettingsIntent, in context: Context) async -> OrbitEntry {
         // The picker's preview shows a sample person (WIDGET-09).
-        completion(SnapshotEntry(date: Date(), snapshot: context.isPreview ? Self.sample : Self.read()))
-    }
-
-    /// The app ranked ahead of time (WidgetTimeline), so each entry shows
-    /// from its date; the past ones collapse into one shown now. Past the
-    /// last entry nothing changes until the app writes again.
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+        if context.isPreview { return placeholder(in: context) }
         let now = Date()
-        let timeline = Self.readTimeline()
-        var entries = [SnapshotEntry(date: now, snapshot: timeline.snapshot(at: now))]
-        entries += timeline.entries.filter { $0.date > now }.map { SnapshotEntry(date: $0.date, snapshot: $0.snapshot) }
-        completion(Timeline(entries: entries, policy: .never))
+        return entry(at: now, timeline: WidgetFiles.readTimeline(), laters: WidgetFiles.readLaters(), configuration: configuration)
     }
 
-    static func read() -> WidgetSnapshot { readTimeline().snapshot(at: Date()) }
+    /// The app ranked ahead of time, so each entry shows from its date; the
+    /// past ones collapse into one shown now (WIDGET-05).
+    func timeline(for configuration: WidgetSettingsIntent, in context: Context) async -> Timeline<OrbitEntry> {
+        let now = Date()
+        let timeline = WidgetFiles.readTimeline()
+        let laters = WidgetFiles.readLaters()
+        let dates = [now] + timeline.entries.map(\.date).filter { $0 > now }
+        let entries = dates.map { entry(at: $0, timeline: timeline, laters: laters, configuration: configuration) }
+        return Timeline(entries: entries, policy: .never)
+    }
 
-    static func readTimeline() -> WidgetTimeline {
-        let url = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup)?
-            .appendingPathComponent(WidgetSnapshot.folderName, isDirectory: true)
-            .appendingPathComponent(WidgetSnapshot.fileName)
-        return WidgetTimeline.decoded(url.flatMap { try? Data(contentsOf: $0) })
+    private func entry(at date: Date, timeline: WidgetTimeline, laters: WidgetLaterQueue, configuration: WidgetSettingsIntent) -> OrbitEntry {
+        let listId = configuration.list?.listId
+        let snapshot: WidgetSnapshot?
+        if let listId {
+            snapshot = timeline.snapshot(at: date, listId: listId)
+        } else {
+            snapshot = timeline.snapshot(at: date)
+        }
+        return OrbitEntry(
+            date: date,
+            people: snapshot?.hiding(laters.hidden(at: date)).people,
+            followsList: listId,
+            showNames: configuration.showNames
+        )
     }
 }
 
@@ -63,12 +194,18 @@ enum WidgetLinks {
     static func call(_ person: WidgetPerson) -> URL { URL(string: "orbit://call/\(person.contactId)?list=\(person.listId)")! }
 }
 
+/// The name a widget shows: "Contact" when its names and faces are off
+/// (WIDGET-15).
+extension OrbitEntry {
+    func name(_ person: WidgetPerson) -> String { showNames ? person.name : "Contact" }
+}
+
 // MARK: Next call (WIDGET-01)
 
 struct NextCallWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "NextCall", provider: SnapshotProvider()) { entry in
-            NextCallView(snapshot: entry.snapshot)
+        AppIntentConfiguration(kind: "NextCall", intent: WidgetSettingsIntent.self, provider: Provider()) { entry in
+            NextCallView(entry: entry)
                 .containerBackground(OrbitTheme.Colors.surface, for: .widget)
         }
         .configurationDisplayName("Next call")
@@ -79,41 +216,46 @@ struct NextCallWidget: Widget {
 
 struct NextCallView: View {
     @Environment(\.widgetFamily) private var family
-    let snapshot: WidgetSnapshot
+    let entry: OrbitEntry
 
     var body: some View {
-        if let lead = snapshot.people.first {
-            if family == .systemSmall {
-                // A small widget is one tap target, so it cannot hold a Call
-                // button of its own. Only Call dials (WIDGET-08), so the
-                // whole widget opens the list's cards, one tap from Call.
-                VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                    WidgetAvatar(name: lead.name, size: 40)
-                    Spacer(minLength: 0)
-                    UpNextLabel()
-                    PersonName(name: lead.name, lines: 2)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .widgetURL(WidgetLinks.list(lead.listId))
-            } else {
-                HStack(spacing: OrbitTheme.Spacing.s4) {
-                    // The face and the name are one link to the list's cards
-                    // (WIDGET-08); only Call dials.
-                    Link(destination: WidgetLinks.list(lead.listId)) {
-                        HStack(spacing: OrbitTheme.Spacing.s4) {
-                            WidgetAvatar(name: lead.name, size: 56)
-                            VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                                UpNextLabel()
-                                PersonName(name: lead.name, lines: 2)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        if let people = entry.people {
+            if let lead = people.first {
+                if family == .systemSmall {
+                    // A small widget has no room for a second 48-point button
+                    // (WIDGET-17), and only Call dials (WIDGET-08), so the
+                    // whole widget opens the list's cards, one tap from Call.
+                    VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                        WidgetAvatar(name: lead.name, showNames: entry.showNames, size: 40)
+                        Spacer(minLength: 0)
+                        UpNextLabel()
+                        PersonName(name: entry.name(lead), lines: 2)
                     }
-                    CallLink(person: lead)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .widgetURL(WidgetLinks.list(lead.listId))
+                } else {
+                    HStack(spacing: OrbitTheme.Spacing.s3) {
+                        // The face and the name are one link to the list's
+                        // cards (WIDGET-08); only Call dials.
+                        Link(destination: WidgetLinks.list(lead.listId)) {
+                            HStack(spacing: OrbitTheme.Spacing.s3) {
+                                WidgetAvatar(name: lead.name, showNames: entry.showNames, size: 48)
+                                VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                                    UpNextLabel()
+                                    PersonName(name: entry.name(lead), lines: 2)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        }
+                        LaterButton(person: lead, followsList: entry.followsList)
+                        CallLink(person: lead, name: entry.name(lead))
+                    }
                 }
+            } else {
+                AllQuiet(followsList: entry.followsList)
             }
         } else {
-            AllQuiet()
+            ChooseAList()
         }
     }
 }
@@ -122,51 +264,59 @@ struct NextCallView: View {
 
 struct CallSuggestionsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "CallSuggestions", provider: SnapshotProvider()) { entry in
-            CallSuggestionsView(snapshot: entry.snapshot)
+        AppIntentConfiguration(kind: "CallSuggestions", intent: WidgetSettingsIntent.self, provider: Provider()) { entry in
+            CallSuggestionsView(entry: entry)
                 .containerBackground(OrbitTheme.Colors.surface, for: .widget)
         }
         .configurationDisplayName("Call suggestions")
-        .description("Who's next, and up to two more from your other lists.")
+        .description("Who's next, and up to two more.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 
 struct CallSuggestionsView: View {
     @Environment(\.widgetFamily) private var family
-    let snapshot: WidgetSnapshot
+    let entry: OrbitEntry
 
     var body: some View {
-        if let lead = snapshot.people.first {
-            if family == .systemMedium {
-                medium(lead)
+        if let people = entry.people {
+            if let lead = people.first {
+                let others = Array(people.dropFirst().prefix(WidgetSnapshot.maxPeople - 1))
+                if family == .systemMedium {
+                    medium(lead, others)
+                } else {
+                    large(lead, others)
+                }
             } else {
-                large(lead)
+                AllQuiet(followsList: entry.followsList)
             }
         } else {
-            AllQuiet()
+            ChooseAList()
         }
     }
 
     /// A medium widget is about 158 points tall, too short for three
-    /// stacked 48-point rows, so the lead sits on the left with Call under
-    /// the name and the others stack on the right (WIDGET-07).
-    private func medium(_ lead: WidgetPerson) -> some View {
+    /// stacked 48-point rows, so the lead sits on the left with Later and
+    /// Call under the name and the others stack on the right (WIDGET-07).
+    private func medium(_ lead: WidgetPerson, _ others: [WidgetPerson]) -> some View {
         HStack(alignment: .top, spacing: OrbitTheme.Spacing.s4) {
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
                 Link(destination: WidgetLinks.list(lead.listId)) {
                     VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
                         UpNextLabel()
-                        PersonName(name: lead.name, lines: 2)
+                        PersonName(name: entry.name(lead), lines: 2)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                CallLink(person: lead)
+                HStack(spacing: OrbitTheme.Spacing.s2) {
+                    LaterButton(person: lead, followsList: entry.followsList)
+                    CallLink(person: lead, name: entry.name(lead))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if snapshot.people.count > 1 {
+            if !others.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    others
+                    rows(others)
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -174,49 +324,64 @@ struct CallSuggestionsView: View {
         }
     }
 
-    /// The others open their list's cards, one tap from Call. One accent
-    /// element per widget: the lead's Call (Design 5).
-    private var others: some View {
-        ForEach(Array(snapshot.people.dropFirst().enumerated()), id: \.offset) { _, person in
-            Link(destination: WidgetLinks.list(person.listId)) {
-                Text(person.name)
-                    .font(OrbitTheme.Typography.body)
-                    .foregroundStyle(OrbitTheme.Colors.foregroundSoft)
-                    .lineLimit(1)
-                    .privacySensitive()
-                    .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum, alignment: .leading)
+    private func large(_ lead: WidgetPerson, _ others: [WidgetPerson]) -> some View {
+        VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s3) {
+            HStack(spacing: OrbitTheme.Spacing.s3) {
+                Link(destination: WidgetLinks.list(lead.listId)) {
+                    HStack(spacing: OrbitTheme.Spacing.s3) {
+                        WidgetAvatar(name: lead.name, showNames: entry.showNames, size: 48)
+                        VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
+                            UpNextLabel()
+                            PersonName(name: entry.name(lead), lines: 1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                LaterButton(person: lead, followsList: entry.followsList)
+                CallLink(person: lead, name: entry.name(lead))
             }
+            rows(others)
+            Spacer(minLength: 0)
         }
     }
 
-    private func large(_ lead: WidgetPerson) -> some View {
-            VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s3) {
-                HStack(spacing: OrbitTheme.Spacing.s4) {
-                    Link(destination: WidgetLinks.list(lead.listId)) {
-                        VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s1) {
-                            UpNextLabel()
-                            PersonName(name: lead.name, lines: 1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+    /// The others open their list's cards, one tap from Call. One accent
+    /// element per widget: the lead's Call (Design 5).
+    private func rows(_ others: [WidgetPerson]) -> some View {
+        ForEach(Array(others.enumerated()), id: \.offset) { _, person in
+            Link(destination: WidgetLinks.list(person.listId)) {
+                HStack(spacing: OrbitTheme.Spacing.s2) {
+                    if family == .systemLarge {
+                        WidgetAvatar(name: person.name, showNames: entry.showNames, size: 32)
                     }
-                    CallLink(person: lead)
+                    Text(entry.name(person))
+                        .font(OrbitTheme.Typography.body)
+                        .foregroundStyle(OrbitTheme.Colors.foregroundSoft)
+                        .lineLimit(1)
+                        .privacySensitive()
                 }
-                others
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, minHeight: OrbitTheme.tapMinimum, alignment: .leading)
             }
+        }
     }
 }
 
 // MARK: Pieces
 
-/// The app's avatar (WIDGET-11). Its letters are as private as the name, so
-/// iOS hides them on a locked phone too.
+/// The app's avatar (WIDGET-11), or the plain circle when the widget's
+/// names and faces are off (WIDGET-15). Its letters are as private as the
+/// name, so iOS hides them on a locked phone too.
 struct WidgetAvatar: View {
     let name: String
+    let showNames: Bool
     let size: CGFloat
 
     var body: some View {
-        Avatar(name: name, size: size).privacySensitive()
+        if showNames {
+            Avatar(name: name, size: size).privacySensitive()
+        } else {
+            Circle().fill(OrbitTheme.Colors.surfaceAlt).frame(width: size, height: size).accessibilityHidden(true)
+        }
     }
 }
 
@@ -228,8 +393,7 @@ struct UpNextLabel: View {
     }
 }
 
-/// A name is private: iOS hides it while the phone is locked (StandBy), the
-/// place Android's per-widget "Show names and faces" protects.
+/// A name is private: iOS hides it while the phone is locked (StandBy).
 struct PersonName: View {
     let name: String
     let lines: Int
@@ -244,10 +408,31 @@ struct PersonName: View {
     }
 }
 
+/// The card's Later, in the card's place left of Call, as a quiet arrow
+/// (WIDGET-17). It moves the lead out and brings the next one up without
+/// opening Orbit.
+struct LaterButton: View {
+    let person: WidgetPerson
+    let followsList: Int64?
+
+    var body: some View {
+        Button(intent: LaterIntent(contactId: person.contactId, listId: followsList)) {
+            Image(systemName: "arrow.forward")
+                .font(OrbitTheme.Typography.bodyWeight(.semibold))
+                .foregroundStyle(OrbitTheme.Colors.foregroundSoft)
+                .frame(width: OrbitTheme.tapMinimum, height: OrbitTheme.tapMinimum)
+                .background(OrbitTheme.Colors.surfaceAlt, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Later")
+    }
+}
+
 /// The lead's labelled Call, the widget's one accent element. It opens
 /// Orbit, which dials and remembers the call (CALL-08).
 struct CallLink: View {
     let person: WidgetPerson
+    let name: String
 
     var body: some View {
         Link(destination: WidgetLinks.call(person)) {
@@ -258,12 +443,15 @@ struct CallLink: View {
                 .frame(minWidth: OrbitTheme.tapMinimum, minHeight: OrbitTheme.tapMinimum)
                 .background(OrbitTheme.Colors.accent, in: Capsule())
         }
-        .accessibilityLabel("Call \(person.name)")
+        .accessibilityLabel("Call \(name)")
     }
 }
 
-/// WIDGET-10: a lull, not a finish line. A tap opens Orbit.
+/// WIDGET-10: a lull, not a finish line. A tap opens Orbit, or the followed
+/// list's cards, since that is where the user pointed the widget.
 struct AllQuiet: View {
+    let followsList: Int64?
+
     var body: some View {
         VStack(spacing: OrbitTheme.Spacing.s2) {
             Image(systemName: "circle.dashed")
@@ -276,5 +464,29 @@ struct AllQuiet: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .widgetURL(followsList.map(WidgetLinks.list))
+    }
+}
+
+/// The followed list was archived or deleted. The widget does not fall back
+/// to every list, which would show people the user kept off it, and names
+/// no list (WIDGET-13).
+struct ChooseAList: View {
+    var body: some View {
+        VStack(spacing: OrbitTheme.Spacing.s2) {
+            Image(systemName: "circle.dashed")
+                .font(OrbitTheme.Typography.title)
+                .foregroundStyle(OrbitTheme.Colors.foregroundSubtle)
+            Text("Choose a list")
+                .font(OrbitTheme.Typography.body)
+                .foregroundStyle(OrbitTheme.Colors.foreground)
+            Text("Touch and hold to edit this widget.")
+                .font(OrbitTheme.Typography.meta)
+                .foregroundStyle(OrbitTheme.Colors.foregroundMuted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("This widget's list is archived or deleted. Choose a list")
     }
 }
