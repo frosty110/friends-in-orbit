@@ -5,6 +5,9 @@ struct NoticeBar: View {
     let text: String
     /// "Undo", in place of OK, when the notice offers it (CARD-02).
     var undo: (() -> Void)?
+    /// Which offer this is, so a second move with the same words (two
+    /// people with one name) gets its own full ten seconds.
+    var offerId: UUID?
     let dismiss: () -> Void
 
     var body: some View {
@@ -22,7 +25,7 @@ struct NoticeBar: View {
         .background(OrbitTheme.Colors.foreground, in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.medium))
         .padding(.horizontal, OrbitTheme.Spacing.s4)
         .padding(.bottom, OrbitTheme.Spacing.s2)
-        .task(id: text) {
+        .task(id: "\(text)|\(offerId?.uuidString ?? "")") {
             // A newer notice cancels this task; then it must not clear that one.
             // An Undo gets longer to reach: ten seconds, as on Android.
             do { try await Task.sleep(for: .seconds(undo == nil ? 4 : 10)) } catch { return }
@@ -42,7 +45,7 @@ struct ShowsNotices: ViewModifier {
             .safeAreaInset(edge: .bottom) {
                 if let notice = model.notice {
                     let offer = model.currentUndo
-                    NoticeBar(text: notice, undo: offer.map { o -> () -> Void in { model.undo(o) } }) { model.notice = nil }
+                    NoticeBar(text: notice, undo: offer.map { o -> () -> Void in { model.undo(o) } }, offerId: offer?.id) { model.notice = nil }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }

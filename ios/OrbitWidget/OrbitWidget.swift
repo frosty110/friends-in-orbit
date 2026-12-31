@@ -97,11 +97,15 @@ struct NextCallView: View {
                 .widgetURL(WidgetLinks.list(lead.listId))
             } else {
                 HStack(spacing: OrbitTheme.Spacing.s4) {
-                    WidgetAvatar(name: lead.name, size: 56)
+                    // The face and the name are one link to the list's cards
+                    // (WIDGET-08); only Call dials.
                     Link(destination: WidgetLinks.list(lead.listId)) {
-                        VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
-                            UpNextLabel()
-                            PersonName(name: lead.name, lines: 2)
+                        HStack(spacing: OrbitTheme.Spacing.s4) {
+                            WidgetAvatar(name: lead.name, size: 56)
+                            VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
+                                UpNextLabel()
+                                PersonName(name: lead.name, lines: 2)
+                            }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     }
