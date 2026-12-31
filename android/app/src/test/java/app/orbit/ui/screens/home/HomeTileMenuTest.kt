@@ -72,7 +72,7 @@ class HomeTileMenuTest {
 
     // A smart list's members are what its rule matches; people added by hand
     // were removed by the next reconcile with no message (rules.md Code 3).
-    // Lists Manager hides its "+" for smart lists; Home's menu now agrees.
+    // Lists' row menu leaves out Add people for smart lists; Home's menu agrees.
     @Test
     fun `a smart list is not offered Add people`() {
         assertEquals(

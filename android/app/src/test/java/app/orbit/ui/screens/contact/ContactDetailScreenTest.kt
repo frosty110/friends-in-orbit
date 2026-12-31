@@ -6,14 +6,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.orbit.R
@@ -22,7 +23,7 @@ import app.orbit.data.CallEntry
 import app.orbit.ui.components.LocalPrivacyCurtain
 import app.orbit.ui.util.UiText
 import app.orbit.ui.util.formatDuration
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -363,15 +364,68 @@ class ContactDetailScreenTest {
         compose.onNodeWithContentDescription("More actions for this note").assertDoesNotExist()
     }
 
-    // CONTACT-11: "Add to lists" sits under the lists it changes, above the
-    // stats; it came after "Usually" until 2026-12-17.
+    // CONTACT-11: the lists line is the way to change them, one tap that
+    // opens Add to lists; until 2026-12-30 a full-width button sat under it.
     @Test
-    fun add_to_lists_sits_under_the_lists_and_above_the_stats() {
-        compose.setContent { ContactDetailPreviewHost(everyKind) }
-        scrollTo(ContactDetailItemKey.ADD_TO_LISTS)
+    fun the_lists_line_opens_add_to_lists() {
+        var opened = 0
+        compose.setContent { ContactDetailPreviewHost(everyKind, onAddToLists = { opened++ }) }
+        scrollTo(ContactDetailItemKey.LISTS)
 
-        val add = compose.onNodeWithText("Add to lists", useUnmergedTree = true).getBoundsInRoot()
-        val stats = compose.onNodeWithText("Stats", useUnmergedTree = true).getBoundsInRoot()
-        assertTrue(add.bottom <= stats.top, "Add to lists is above the Stats heading")
+        compose.onNodeWithText("Change").assertIsDisplayed().performClick()
+        assertEquals(1, opened)
+    }
+
+    // CONTACT-11: with no list, the row's word is "Add to lists", and it opens them.
+    @Test
+    fun on_no_list_the_lists_line_offers_add_to_lists() {
+        var opened = 0
+        compose.setContent { ContactDetailPreviewHost(previewState.copy(listsOn = emptyList()), onAddToLists = { opened++ }) }
+        scrollTo(ContactDetailItemKey.LISTS)
+
+        compose.onNodeWithText("Add to lists").assertIsDisplayed().performClick()
+        assertEquals(1, opened)
+    }
+
+    // CONTACT-11: orphaned, the lists line only states the lists (the banner
+    // says editing waits for the re-link).
+    @Test
+    fun an_orphaned_persons_lists_line_opens_nothing() {
+        compose.setContent {
+            ContactDetailPreviewHost(
+                ContactDetailUiState.Orphaned(
+                    contact = previewContact,
+                    listsOn = previewState.listsOn,
+                    recentCalls = previewState.recentCalls,
+                    longestGapLabel = previewState.longestGapLabel,
+                    notes = previewState.notes,
+                    recentCallEventIds = previewState.recentCallEventIds
+                )
+            )
+        }
+        scrollTo(ContactDetailItemKey.LISTS)
+
+        compose.onNodeWithText(previewState.listsOn.joinToString(", ")).assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithText("Change").assertDoesNotExist()
+        compose.onNodeWithText("Add to lists").assertDoesNotExist()
+    }
+
+    // CONTACT-12: the five newest calls, then a row to the rest.
+    @Test
+    fun five_calls_then_a_row_to_all_of_them() {
+        val (recentCalls, ids) = calls(12)
+        var allCalls = 0
+        compose.setContent {
+            ContactDetailPreviewHost(
+                previewState.copy(recentCalls = recentCalls, recentCallEventIds = ids),
+                onViewAllCalls = { allCalls++ }
+            )
+        }
+        scrollTo(ContactDetailItemKey.ALL_CALLS)
+
+        compose.onNodeWithText("5 days ago").assertExists()
+        compose.onNodeWithText("6 days ago").assertDoesNotExist()
+        compose.onNodeWithText("All calls").performClick()
+        assertEquals(1, allCalls)
     }
 }

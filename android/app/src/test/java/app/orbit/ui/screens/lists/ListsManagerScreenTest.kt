@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -13,10 +14,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.orbit.R
@@ -90,7 +95,7 @@ class ListsManagerScreenTest {
                     onBack = {},
                     onOpenList = { fired += "deck:$it" },
                     onOpenListSettings = { fired += "settings:$it" },
-                    onAddContacts = {},
+                    onAddContacts = { fired += "add:$it" },
                     onCreate = { fired += "create" },
                     onMove = { _, _ -> },
                     onArchive = {},
@@ -121,6 +126,83 @@ class ListsManagerScreenTest {
         compose.onNodeWithText("List settings").performClick()
 
         compose.runOnIdle { assertEquals(listOf("settings:1"), fired) }
+    }
+
+    // LIST-34: Add people moved from the row's "+" to the menu's first entry.
+    @Test
+    fun the_menus_add_people_opens_the_picker_for_that_list() {
+        setReadyContent()
+
+        compose.onNodeWithContentDescription("More actions for Inner orbit").performClick()
+        compose.onNodeWithText("Add people").performClick()
+
+        compose.runOnIdle { assertEquals(listOf("add:1"), fired) }
+    }
+
+    // LIST-34 and BULK-05: a smart list's people come from its rule, so its
+    // menu offers no Add people.
+    @Test
+    fun a_smart_lists_menu_has_no_add_people() {
+        setRows(
+            row(
+                id = 3L,
+                name = "Recently added, not called",
+                memberCount = 4,
+                type = ListType.SMART,
+                summary = ListRowSummary.Readable(UiText.plural(R.plurals.lists_rule_summary_recently_added, 30, 30)),
+            ),
+        )
+
+        compose.onNodeWithContentDescription("More actions for Recently added, not called").performClick()
+        compose.onNodeWithText("Rename").assertExists()
+        compose.onNodeWithText("Add people").assertDoesNotExist()
+    }
+
+    // LIST-34: a row draws one control of its own, the menu; no "+" and no
+    // drag handle beside it.
+    @Test
+    fun a_row_draws_only_its_menu() {
+        setReadyContent()
+
+        compose.onAllNodesWithContentDescription("Add people to Inner orbit").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Reorder list").assertCountEquals(0)
+        compose.onNodeWithContentDescription("More actions for Inner orbit").assertExists()
+    }
+
+    // LIST-34: press and hold moves a row; let go without moving, it must
+    // not also be a tap that opens the list (it did until 2026-12-30).
+    @Test
+    fun a_hold_let_go_without_moving_does_not_open_the_list() {
+        setReadyContent()
+
+        compose.onNodeWithText("Inner orbit").performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals(emptyList<String>(), fired) }
+
+        compose.onNodeWithText("Inner orbit").performClick()
+        compose.runOnIdle { assertEquals(listOf("deck:1"), fired) }
+    }
+
+    // LIST-34: an earlier hold never blocks a click that comes with no touch
+    // (TalkBack's double-tap, a keyboard, Voice Access).
+    @Test
+    fun after_a_hold_a_talkback_click_still_opens_the_list() {
+        setReadyContent()
+
+        compose.onNodeWithText("Inner orbit").performTouchInput { longClick() }
+        compose.onNodeWithText("Inner orbit").performSemanticsAction(SemanticsActions.OnClick)
+
+        compose.runOnIdle { assertEquals(listOf("deck:1"), fired) }
+    }
+
+    // LIST-34: the drag covers the menu's dots too; a hold there must not
+    // also open the menu.
+    @Test
+    fun a_hold_on_the_menu_does_not_open_it() {
+        setReadyContent()
+
+        compose.onNodeWithContentDescription("More actions for Inner orbit").performTouchInput { longClick() }
+
+        compose.onNodeWithText("Rename").assertDoesNotExist()
     }
 
     @Test
@@ -300,9 +382,9 @@ class ListsManagerScreenTest {
     fun one_list_and_nothing_archived_draw_no_reorder_hint_and_no_archived_header() {
         setRows(row(1L, "Inner orbit", memberCount = 3, summary = every(7)))
 
-        // "Drag to reorder" with one list, and an "Archived (0)" that opened
+        // "Press and hold a list" with one list, and an "Archived (0)" that opened
         // onto nothing, were controls and hints that could do nothing.
-        compose.onAllNodesWithText("Drag to reorder", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Press and hold a list", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("Archived (", substring = true).assertCountEquals(0)
     }
 
@@ -316,7 +398,7 @@ class ListsManagerScreenTest {
             ),
         )
 
-        compose.onNodeWithText("Drag to reorder", substring = true).assertExists()
+        compose.onNodeWithText("Press and hold a list", substring = true).assertExists()
         compose.onNodeWithText("Archived (1)").assertExists()
     }
 

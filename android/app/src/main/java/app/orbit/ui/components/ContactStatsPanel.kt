@@ -14,10 +14,10 @@ import androidx.compose.ui.unit.dp
 import app.orbit.ui.theme.OrbitTheme
 
 /**
- * Stats block for Contact Detail (CONTACT-02). Card View has its own compact
- * stat row inline; Detail expands to the full set, in the glossary's labels
- * (voice.md): Last call / Total calls / Average length / Longest gap, with
- * Usually on its own row below.
+ * Label-and-value rows for Contact Detail's stats (CONTACT-02): since
+ * 2026-12-30 only Longest gap, under the [StatStrip] that carries Last call,
+ * Average length and Total calls as the card does; Usually follows on a row of
+ * its own with its tip. Labels are the glossary's (voice.md).
  *
  * Each row: eyebrow label (`type.eyebrow` + `colors.fgMuted`) + value
  * (`type.statValue` MT-02 + `colors.fg`). Hairline `colors.line` between rows.

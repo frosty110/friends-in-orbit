@@ -10,7 +10,7 @@
 
 ## Reached from
 
-- Contact detail: "Add to lists"
+- Contact detail: the lists row ("Change", or "Add to lists" for someone on no list; CONTACT-11)
 - Search: "Add to lists" on a result
 
 ## What the user sees

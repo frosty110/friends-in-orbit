@@ -71,6 +71,10 @@
     <string name="contact_usually_tooltip_label">What usually means</string>
 
     <string name="contact_add_to_lists">Add to lists</string>
+    <!-- CONTACT-11: the trailing word on the lists line when the person is on a list; the row opens Add to lists. -->
+    <string name="contact_lists_change">Change</string>
+    <!-- CONTACT-12: the row under the newest calls that opens this person's Call history. Shown only when there are more than five. -->
+    <string name="contact_all_calls">All calls</string>
 
     <!-- Banner when the person was deleted from the phone's contacts. -->
     <string name="contact_orphan_title">This contact was deleted from your phone</string>

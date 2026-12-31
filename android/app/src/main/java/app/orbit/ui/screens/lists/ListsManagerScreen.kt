@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -44,6 +47,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -112,10 +116,10 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * {name}." and the new list in place, scrolled into view here (see
  * ReadyContent).
  *
- * BULK-05 wiring: each active list row carries a trailing "Add people" "+"
- * affordance whose tap routes via [onAddContacts] → `Routes.pickContacts(listId)`.
- * The NavHost is the only caller that knows about routes, so this screen just
- * surfaces the callback and ListRow renders the icon.
+ * BULK-05 wiring: each regular list's row menu leads with "Add people"
+ * (LIST-34; a "+" on the row until 2026-12-30), which routes via
+ * [onAddContacts] → `Routes.pickContacts(listId)`. The NavHost is the only
+ * caller that knows about routes, so this screen just surfaces the callback.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -399,17 +403,32 @@ private fun ReadyContent(
                 ReorderableItem(reorderState, key = tile.id) { isDragging ->
                     val active = state.active
                     val idx = active.indexOfFirst { it.id == tile.id }
+                    // One card of rows (LIST-34): the first row takes the top
+                    // corners, the last the bottom, and a hairline parts the
+                    // rest. A row being dragged is lifted out as a card of its
+                    // own. Until 2026-12-30 each list was a separate card.
+                    // Only a lifted row casts a shadow: each row's own shadow
+                    // drew a dark seam over the row above it.
+                    val shape = listRowShape(idx, active.size, isDragging, OrbitTheme.shapes.lg)
                     Box(
                         modifier = Modifier
-                            .orbitCardShadow(OrbitTheme.shapes.lg, OrbitTheme.colors.isDark)
-                            .clip(OrbitTheme.shapes.lg)
+                            .then(if (isDragging) Modifier.orbitCardShadow(shape, OrbitTheme.colors.isDark) else Modifier)
+                            .clip(shape)
                             .background(OrbitTheme.colors.surface)
                     ) {
+                        if (idx > 0 && !isDragging) {
+                            HorizontalDivider(
+                                color = OrbitTheme.colors.line,
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(start = OrbitTheme.spacing.x4)
+                            )
+                        }
                         ListRow(
                             tile = tile,
                             isDragging = isDragging,
                             modifier = Modifier.animateItem(),
-                            dragHandleModifier = Modifier.draggableHandle(),
+                            // Press and hold anywhere on the row (LIST-34).
+                            dragHandleModifier = Modifier.longPressDraggableHandle(),
                             onClick = { onOpenList(tile.id.toString()) },
                             // F-11 — surface a quick-rename AlertDialog instead
                             // of routing to List Configuration. The dialog reads
@@ -471,8 +490,8 @@ private fun ReadyContent(
         }
 
         // Footer hint — verbatim copy locked by the copywriting contract.
-        // Only once there are two lists to order: with one, "Drag to
-        // reorder" described a gesture that could do nothing (LIST-33).
+        // Only once there are two lists to order: with one, the reorder
+        // hint described a gesture that could do nothing (LIST-33).
         if (state.active.size >= 2) {
             item(key = "footer") {
                 Text(
@@ -522,6 +541,23 @@ private fun ReadyContent(
                 pendingRenameName = ""
             }
         )
+    }
+}
+
+/**
+ * The corners of an active row in Lists' one card (LIST-34): the first row
+ * rounds the top, the last the bottom, a lone row both, the rest none; a row
+ * being dragged is rounded all round, a card of its own while it moves.
+ */
+internal fun listRowShape(index: Int, count: Int, isDragging: Boolean, card: RoundedCornerShape): RoundedCornerShape {
+    if (isDragging) return card
+    val first = index == 0
+    val last = index == count - 1
+    return when {
+        first && last -> card
+        first -> card.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0))
+        last -> card.copy(topStart = CornerSize(0), topEnd = CornerSize(0))
+        else -> RoundedCornerShape(0)
     }
 }
 

@@ -614,8 +614,8 @@ private fun rhythmDayLabel(index: Int, size: Int, today: LocalDate): String = re
  * "Add people" is left out (not disabled) for a smart list: its members are
  * what its rule matches (features/orbit-lists), and anyone added by hand was
  * removed by the next reconcile with no message, the silent fallback
- * rules.md Code 3 forbids. Lists Manager hides its "+" for the same reason
- * (`ListRow.kt`), so the two surfaces offer the same actions.
+ * rules.md Code 3 forbids. Lists' row menu leaves out Add people for the same
+ * reason (`ListRow.kt`), so the two surfaces offer the same actions.
  *
  * Archive carries the same supporting line as the Lists row ("Hides {list}
  * from home. You can restore it."): the same action read as a warned,
