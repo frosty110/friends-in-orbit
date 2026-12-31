@@ -91,6 +91,33 @@ public final class OrbitRepository {
         return WidgetSnapshot(people: WidgetSurface.people(heads: heads))
     }
 
+    /// The widget's snapshots from `now` to the horizon. It ranks at now, at
+    /// the top of every hour, and just past each instant the order can
+    /// turn on (a stored due time passing, a pause ending), and keeps only
+    /// the entries that change what the widget shows. Hours are on the
+    /// hour, so two writes within an hour produce the same timeline.
+    public func widgetTimeline(from now: Date? = nil, horizon: TimeInterval = WidgetTimeline.horizon) -> WidgetTimeline {
+        let now = now ?? clock.now()
+        let end = now.addingTimeInterval(horizon)
+        var instants = Set<Date>()
+        var hour = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 3600).rounded(.down) * 3600 + 3600)
+        while hour <= end {
+            instants.insert(hour)
+            hour.addTimeInterval(3600)
+        }
+        // A stored due time ties with a never-called person's "now" at that
+        // instant, and the tie goes to the never-called one, so rank a
+        // second after. A pause is over at its end.
+        for m in data.memberships { if let due = m.nextDueAt { instants.insert(due.addingTimeInterval(1)) } }
+        for c in data.contacts { if let paused = c.pausedUntil { instants.insert(paused) } }
+        var entries = [WidgetTimeline.Entry(date: now, snapshot: widgetSnapshot(at: now))]
+        for instant in instants.filter({ $0 > now && $0 <= end }).sorted() {
+            let snapshot = widgetSnapshot(at: instant)
+            if snapshot != entries.last?.snapshot { entries.append(.init(date: instant, snapshot: snapshot)) }
+        }
+        return WidgetTimeline(entries: entries)
+    }
+
     /// When you last spoke: the latest connection, never an attempt. Android's
     /// `lastSpokeAt` (HOME-3); attempts still count for scheduling.
     public func lastSpokeAt(contactId: Int64) -> Date? {

@@ -18,10 +18,8 @@ struct SnapshotEntry: TimelineEntry {
     let snapshot: WidgetSnapshot
 }
 
-/// Reads the app's snapshot. One entry and no schedule: the app asks for a
-/// redraw whenever the snapshot changes (WIDGET-05), and iOS gives no
-/// widget a reliable hourly wake, so the app also rewrites it each time it
-/// comes to the front.
+/// Reads the app's timeline. The app asks for a redraw whenever it changes
+/// (WIDGET-05) and rewrites it each time it comes to the front.
 struct SnapshotProvider: TimelineProvider {
     static let sample = WidgetSnapshot(people: [
         WidgetPerson(contactId: 0, listId: 0, name: "Alex Rivera"),
@@ -38,16 +36,25 @@ struct SnapshotProvider: TimelineProvider {
         completion(SnapshotEntry(date: Date(), snapshot: context.isPreview ? Self.sample : Self.read()))
     }
 
+    /// The app ranked ahead of time (WidgetTimeline), so each entry shows
+    /// from its date; the past ones collapse into one shown now. Past the
+    /// last entry nothing changes until the app writes again.
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-        completion(Timeline(entries: [SnapshotEntry(date: Date(), snapshot: Self.read())], policy: .never))
+        let now = Date()
+        let timeline = Self.readTimeline()
+        var entries = [SnapshotEntry(date: now, snapshot: timeline.snapshot(at: now))]
+        entries += timeline.entries.filter { $0.date > now }.map { SnapshotEntry(date: $0.date, snapshot: $0.snapshot) }
+        completion(Timeline(entries: entries, policy: .never))
     }
 
-    static func read() -> WidgetSnapshot {
+    static func read() -> WidgetSnapshot { readTimeline().snapshot(at: Date()) }
+
+    static func readTimeline() -> WidgetTimeline {
         let url = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup)?
             .appendingPathComponent(WidgetSnapshot.folderName, isDirectory: true)
             .appendingPathComponent(WidgetSnapshot.fileName)
-        return WidgetSnapshot.decoded(url.flatMap { try? Data(contentsOf: $0) })
+        return WidgetTimeline.decoded(url.flatMap { try? Data(contentsOf: $0) })
     }
 }
 

@@ -15,8 +15,9 @@ public struct WidgetPerson: Codable, Equatable, Sendable {
     }
 }
 
-/// What the widget draws, written by the app into the shared App Group
-/// container and only read by the widget (WIDGET-03's narrow door: the
+/// What the widget draws at one instant, written by the app (inside a
+/// `WidgetTimeline`) into the shared App Group container and only read by
+/// the widget (WIDGET-03's narrow door: the
 /// widget never opens Orbit's own data file). It holds names and ids and no
 /// phone number: Call opens Orbit, which dials and logs the call (CALL-08).
 public struct WidgetSnapshot: Codable, Equatable, Sendable {
@@ -41,6 +42,47 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public static func decoded(_ data: Data?) -> WidgetSnapshot {
         guard let data, let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data) else { return .empty }
         return snapshot
+    }
+}
+
+/// What the widget shows from each instant on, so it stays right while
+/// Orbit is closed. The widget can't rank (it never opens the data), and
+/// the ranking moves with time alone: a never-called person is due "now",
+/// so someone whose stored due time passes overtakes them, and a pause
+/// ends. So the app ranks ahead of time and the widget shows each entry
+/// from its date (WIDGET-05's hourly sweep, done in advance).
+public struct WidgetTimeline: Codable, Equatable, Sendable {
+    public struct Entry: Codable, Equatable, Sendable {
+        public let date: Date
+        public let snapshot: WidgetSnapshot
+        public init(date: Date, snapshot: WidgetSnapshot) {
+            self.date = date
+            self.snapshot = snapshot
+        }
+    }
+
+    /// Oldest first; each differs from the one before it.
+    public var entries: [Entry]
+    public init(entries: [Entry]) { self.entries = entries }
+
+    public static let empty = WidgetTimeline(entries: [])
+    /// How far ahead the app ranks. Two days covers a Later (one day, or
+    /// three on a big list) on a phone left alone overnight; the app
+    /// rewrites it every time it comes to the front.
+    public static let horizon: TimeInterval = 48 * 3600
+
+    /// What to show at `now`: the last entry dated at or before it, or the
+    /// first one when the clock reads earlier than every entry.
+    public func snapshot(at now: Date) -> WidgetSnapshot {
+        entries.last { $0.date <= now }?.snapshot ?? entries.first?.snapshot ?? .empty
+    }
+
+    public func encoded() throws -> Data { try JSONEncoder().encode(self) }
+
+    /// A missing or unreadable file reads as empty: "All quiet for now."
+    public static func decoded(_ data: Data?) -> WidgetTimeline {
+        guard let data, let timeline = try? JSONDecoder().decode(WidgetTimeline.self, from: data) else { return .empty }
+        return timeline
     }
 }
 

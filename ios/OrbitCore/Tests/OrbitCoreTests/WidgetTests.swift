@@ -53,10 +53,44 @@ final class WidgetTests: XCTestCase {
         XCTAssertFalse(people.contains { $0.name == "Ana" })
     }
 
+    /// Codex on PR 34: the order turns with time alone, while Orbit is
+    /// closed, so the timeline must already hold the turn.
+    func testTheTimelineHoldsTheTurnWhenAStoredDueTimePasses() throws {
+        let ids = try seed(["Ana", "Ben"])
+        _ = try repo.createList(name: "Family", contactIds: [ids[0]])
+        let friends = try repo.createList(name: "Friends", contactIds: [ids[1]])
+        try repo.later(contactId: ids[1], listId: friends.id)
+        let benDue = try XCTUnwrap(repo.data.memberships.first { $0.contactId == ids[1] }?.nextDueAt)
+
+        let timeline = repo.widgetTimeline(from: T0)
+        XCTAssertEqual(timeline.snapshot(at: T0).people.map(\.name), ["Ana", "Ben"])
+        // Ana, never called, is due "now"; once Ben's due time passes, he leads.
+        XCTAssertEqual(timeline.snapshot(at: benDue.addingTimeInterval(2)).people.map(\.name), ["Ben", "Ana"])
+        // Only changes are kept.
+        XCTAssertEqual(timeline.entries.count, 2)
+        // Two writes in the same hour give the same timeline (no needless redraw).
+        XCTAssertEqual(repo.widgetTimeline(from: T0).entries.map(\.snapshot), timeline.entries.map(\.snapshot))
+    }
+
+    func testTheTimelineHoldsAPauseEnding() throws {
+        let ids = try seed(["Ana"])
+        _ = try repo.createList(name: "Family", contactIds: ids)
+        var data = repo.data
+        data.contacts[0].pausedUntil = T0.addingTimeInterval(5 * 3600)
+        repo = try OrbitRepository(persistence: InMemoryPersistence(data), clock: clock)
+        let timeline = repo.widgetTimeline(from: T0)
+        XCTAssertEqual(timeline.snapshot(at: T0), .empty)
+        XCTAssertEqual(timeline.snapshot(at: T0.addingTimeInterval(5 * 3600)).people.map(\.name), ["Ana"])
+    }
+
     func testTheSnapshotRoundTripsAndABadFileIsEmpty() throws {
         let snapshot = WidgetSnapshot(people: [WidgetPerson(contactId: 1, listId: 2, name: "Ana")])
         XCTAssertEqual(WidgetSnapshot.decoded(try snapshot.encoded()), snapshot)
         XCTAssertEqual(WidgetSnapshot.decoded(nil), .empty)
         XCTAssertEqual(WidgetSnapshot.decoded(Data("nope".utf8)), .empty)
+        let timeline = WidgetTimeline(entries: [.init(date: T0, snapshot: snapshot)])
+        XCTAssertEqual(WidgetTimeline.decoded(try timeline.encoded()), timeline)
+        XCTAssertEqual(WidgetTimeline.decoded(nil), .empty)
+        XCTAssertEqual(timeline.snapshot(at: T0.addingTimeInterval(-60)), snapshot)
     }
 }

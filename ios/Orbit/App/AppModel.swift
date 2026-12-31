@@ -316,7 +316,7 @@ final class AppModel {
     func publishWidget() {
         guard let repository else { return }
         do {
-            try widget.publish(repository.widgetSnapshot())
+            try widget.publish(repository.widgetTimeline())
         } catch {
             notice = "Couldn't update the widget. Try again."
         }
