@@ -94,7 +94,7 @@ public final class OrbitRepository {
     /// One list's first people, in its queue order (WIDGET-13).
     public func widgetSnapshot(listId: Int64, at now: Date) -> WidgetSnapshot {
         WidgetSnapshot(people: sequence(listId: listId, at: now).prefix(WidgetSnapshot.keptPeople).map {
-            WidgetPerson(contactId: $0.contact.id, listId: listId, name: $0.contact.displayName)
+            WidgetPerson($0, listId: listId)
         })
     }
 

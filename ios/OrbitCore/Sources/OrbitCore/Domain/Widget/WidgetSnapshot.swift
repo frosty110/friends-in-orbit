@@ -7,11 +7,19 @@ public struct WidgetPerson: Codable, Equatable, Sendable {
     /// (WIDGET-08).
     public let listId: Int64
     public let name: String
+    /// Their place in their list's order at this entry (SurfaceOrder's
+    /// keys), so the widget can rank a replacement head across lists after
+    /// a Later without opening Orbit's data. Nil in files written before
+    /// these were kept.
+    public let dueAt: Date?
+    public let lastCalledAt: Date?
 
-    public init(contactId: Int64, listId: Int64, name: String) {
+    public init(contactId: Int64, listId: Int64, name: String, dueAt: Date? = nil, lastCalledAt: Date? = nil) {
         self.contactId = contactId
         self.listId = listId
         self.name = name
+        self.dueAt = dueAt
+        self.lastCalledAt = lastCalledAt
     }
 }
 
@@ -34,15 +42,9 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public static let fileName = "snapshot.json"
     /// "Call suggestions" shows the lead and up to two more (WIDGET-02).
     public static let maxPeople = 3
-    /// How many are kept, so a few Laters on the widget still leave someone
-    /// to show before Orbit next runs (WIDGET-17).
+    /// How many of a list's queue are kept, so a few Laters on the widget
+    /// still leave someone to show before Orbit next runs (WIDGET-17).
     public static let keptPeople = 6
-
-    /// The people still to show once those moved to later on the widget,
-    /// and not yet applied by the app, are taken out.
-    public func hiding(_ contactIds: Set<Int64>) -> WidgetSnapshot {
-        contactIds.isEmpty ? self : WidgetSnapshot(people: people.filter { !contactIds.contains($0.contactId) })
-    }
 
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }
 
@@ -118,6 +120,43 @@ public struct WidgetTimeline: Codable, Equatable, Sendable {
         entries.last { $0.date <= now } ?? entries.first
     }
 
+    /// What a widget shows at `now`, once the Laters tapped on widgets and
+    /// not yet applied by Orbit are taken out (WIDGET-17). Nil when it
+    /// follows a list that is no longer active.
+    ///
+    /// A Later moves the person only where Orbit will move them: on the
+    /// list it was tapped for, or on every list. So a one-list widget skips
+    /// only the requests for its list (or every list), and "Every list"
+    /// picks each list's first person still showing there and ranks those
+    /// heads again, the way WidgetSurface does, so the next person on the
+    /// same list steps up rather than the widget going quiet.
+    public func people(at now: Date, listId: Int64?, laters: WidgetLaterQueue) -> [WidgetPerson]? {
+        if let listId {
+            guard let queue = snapshot(at: now, listId: listId) else { return nil }
+            let hidden = laters.hidden(at: now, onList: listId)
+            return queue.people.filter { !hidden.contains($0.contactId) }
+        }
+        guard let entry = entry(at: now) else { return [] }
+        if laters.hidden(at: now).isEmpty { return entry.snapshot.people }
+        var heads: [(order: Int, person: WidgetPerson)] = []
+        for (order, list) in lists.enumerated() {
+            let hidden = laters.hidden(at: now, onList: list.id)
+            if let head = entry.byList[list.id]?.people.first(where: { !hidden.contains($0.contactId) }) {
+                heads.append((order, head))
+            }
+        }
+        let ranked = heads.sorted { a, b in
+            let aDue = a.person.dueAt ?? .distantPast, bDue = b.person.dueAt ?? .distantPast
+            if aDue != bDue { return aDue < bDue }
+            let aLast = a.person.lastCalledAt ?? .distantPast, bLast = b.person.lastCalledAt ?? .distantPast
+            if aLast != bLast { return aLast < bLast }
+            if a.person.contactId != b.person.contactId { return a.person.contactId < b.person.contactId }
+            return a.order < b.order
+        }
+        var seen = Set<Int64>()
+        return ranked.map(\.person).filter { seen.insert($0.contactId).inserted }
+    }
+
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }
 
     /// A missing or unreadable file reads as empty: "All quiet for now."
@@ -143,9 +182,15 @@ public enum WidgetSurface {
         var people: [WidgetPerson] = []
         for (_, entry) in ranked where people.count < max {
             guard seen.insert(entry.head.contact.id).inserted else { continue }
-            people.append(WidgetPerson(contactId: entry.head.contact.id, listId: entry.list.id, name: entry.head.contact.displayName))
+            people.append(WidgetPerson(entry.head, listId: entry.list.id))
         }
         return people
+    }
+}
+
+extension WidgetPerson {
+    public init(_ head: SequencedContact, listId: Int64) {
+        self.init(contactId: head.contact.id, listId: listId, name: head.contact.displayName, dueAt: head.nextDueAt, lastCalledAt: head.lastCalledAt)
     }
 }
 
@@ -173,10 +218,29 @@ public struct WidgetLaterQueue: Codable, Equatable, Sendable {
 
     public static let fileName = "laters.json"
 
-    /// The people the widget hides until Orbit applies their moves. A move
-    /// goes at least a day, so after a day the request no longer hides.
+    /// A move goes at least a day, so after a day a request no longer hides.
+    public static let hideFor: TimeInterval = 24 * 3600
+
+    /// Everyone with a pending request at `now`, on any list.
     public func hidden(at now: Date) -> Set<Int64> {
-        Set(requests.filter { now.timeIntervalSince($0.tappedAt) < 24 * 3600 }.map(\.contactId))
+        Set(requests.filter { pending($0, at: now) }.map(\.contactId))
+    }
+
+    /// The people hidden on one list's queue: requests for that list, or
+    /// for every list. A request for another list leaves them showing here,
+    /// since Orbit won't move them here either.
+    public func hidden(at now: Date, onList listId: Int64) -> Set<Int64> {
+        Set(requests.filter { pending($0, at: now) && ($0.listId == nil || $0.listId == listId) }.map(\.contactId))
+    }
+
+    /// When pending requests stop hiding, after `now`: the widget needs an
+    /// entry then, or a person would stay hidden while Orbit stays closed.
+    public func expiries(after now: Date) -> [Date] {
+        Set(requests.map { $0.tappedAt.addingTimeInterval(Self.hideFor) }).filter { $0 > now }.sorted()
+    }
+
+    private func pending(_ request: Request, at now: Date) -> Bool {
+        now.timeIntervalSince(request.tappedAt) < Self.hideFor
     }
 
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }

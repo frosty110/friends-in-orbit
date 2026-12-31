@@ -167,22 +167,18 @@ struct Provider: AppIntentTimelineProvider {
         let now = Date()
         let timeline = WidgetFiles.readTimeline()
         let laters = WidgetFiles.readLaters()
-        let dates = [now] + timeline.entries.map(\.date).filter { $0 > now }
+        // Also when a pending Later stops hiding, so the person comes back
+        // after a day even while Orbit stays closed.
+        let dates = [now] + Set(timeline.entries.map(\.date) + laters.expiries(after: now)).filter { $0 > now }.sorted()
         let entries = dates.map { entry(at: $0, timeline: timeline, laters: laters, configuration: configuration) }
         return Timeline(entries: entries, policy: .never)
     }
 
     private func entry(at date: Date, timeline: WidgetTimeline, laters: WidgetLaterQueue, configuration: WidgetSettingsIntent) -> OrbitEntry {
         let listId = configuration.list?.listId
-        let snapshot: WidgetSnapshot?
-        if let listId {
-            snapshot = timeline.snapshot(at: date, listId: listId)
-        } else {
-            snapshot = timeline.snapshot(at: date)
-        }
         return OrbitEntry(
             date: date,
-            people: snapshot?.hiding(laters.hidden(at: date)).people,
+            people: timeline.people(at: date, listId: listId, laters: laters),
             followsList: listId,
             showNames: configuration.showNames
         )

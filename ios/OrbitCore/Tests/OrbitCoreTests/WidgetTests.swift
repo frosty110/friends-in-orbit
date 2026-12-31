@@ -115,8 +115,9 @@ final class WidgetTests: XCTestCase {
         let queue = WidgetLaterQueue(requests: [.init(contactId: 1, listId: nil, tappedAt: T0)])
         XCTAssertEqual(queue.hidden(at: T0.addingTimeInterval(60)), [1])
         XCTAssertEqual(queue.hidden(at: T0.addingTimeInterval(25 * 3600)), [])
-        let snapshot = WidgetSnapshot(people: [WidgetPerson(contactId: 1, listId: 1, name: "Ana"), WidgetPerson(contactId: 2, listId: 1, name: "Ben")])
-        XCTAssertEqual(snapshot.hiding([1]).people.map(\.name), ["Ben"])
+        // The widget needs an entry when the request stops hiding.
+        XCTAssertEqual(queue.expiries(after: T0), [T0.addingTimeInterval(24 * 3600)])
+        XCTAssertEqual(queue.expiries(after: T0.addingTimeInterval(25 * 3600)), [])
         XCTAssertEqual(WidgetLaterQueue.decoded(try? queue.encoded()), queue)
         XCTAssertEqual(WidgetLaterQueue.decoded(nil), WidgetLaterQueue())
     }
@@ -137,5 +138,32 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(try repo.applyWidgetLaters([.init(contactId: ids[0], listId: friends.id, tappedAt: later)]), 1)
         XCTAssertEqual(due(family.id), T0.addingTimeInterval(24 * 3600))
         XCTAssertEqual(due(friends.id), later.addingTimeInterval(24 * 3600))
+    }
+
+    func testAnEveryListLaterLetsTheNextPersonOnThatListStepUp() throws {
+        let ids = try seed(["Ana", "Ben"])
+        _ = try repo.createList(name: "Family", contactIds: ids)
+        let timeline = repo.widgetTimeline(from: T0)
+        // One list, so "Every list" holds only its head.
+        XCTAssertEqual(timeline.snapshot(at: T0).people.map(\.name), ["Ana"])
+        let laters = WidgetLaterQueue(requests: [.init(contactId: ids[0], listId: nil, tappedAt: T0)])
+        XCTAssertEqual(timeline.people(at: T0.addingTimeInterval(60), listId: nil, laters: laters)?.map(\.name), ["Ben"])
+        // Nothing pending: the app's own ranking, unchanged.
+        XCTAssertEqual(timeline.people(at: T0, listId: nil, laters: WidgetLaterQueue())?.map(\.name), ["Ana"])
+    }
+
+    func testAOneListLaterHidesThePersonOnlyOnThatList() throws {
+        let ids = try seed(["Ana", "Ben", "Cy"])
+        let family = try repo.createList(name: "Family", contactIds: [ids[0], ids[1]])
+        let friends = try repo.createList(name: "Friends", contactIds: [ids[0], ids[2]])
+        let timeline = repo.widgetTimeline(from: T0)
+        let laters = WidgetLaterQueue(requests: [.init(contactId: ids[0], listId: family.id, tappedAt: T0)])
+        let soon = T0.addingTimeInterval(60)
+        XCTAssertEqual(timeline.people(at: soon, listId: family.id, laters: laters)?.map(\.name), ["Ben"])
+        // Orbit won't move her on Friends, so a Friends widget keeps her.
+        XCTAssertEqual(timeline.people(at: soon, listId: friends.id, laters: laters)?.first?.name, "Ana")
+        // "Every list": Family's next person steps up, and she still heads Friends.
+        XCTAssertEqual(Set(timeline.people(at: soon, listId: nil, laters: laters)?.map(\.name) ?? []), ["Ana", "Ben"])
+        XCTAssertNil(timeline.people(at: soon, listId: 999, laters: laters))
     }
 }
