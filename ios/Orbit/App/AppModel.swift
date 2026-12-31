@@ -430,10 +430,7 @@ final class AppModel {
             try widget.takeLaters { requests in
                 if try repository.applyWidgetLaters(requests) > 0 { revision += 1 }
             }
-            let timeline = repository.widgetTimeline()
-            if try widget.publish(timeline) {
-                try widget.publishPhotos(widgetPhotos(timeline.contactIds))
-            }
+            try widget.publish(repository.widgetTimeline()) { try widgetPhotos($0) }
         } catch {
             notice = "Couldn't update the widget. Try again."
         }

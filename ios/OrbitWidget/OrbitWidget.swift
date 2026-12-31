@@ -313,7 +313,7 @@ struct NextCallView: View {
                     }
                 }
             } else {
-                AllQuiet(followsList: entry.followsList)
+                AllQuiet(followsList: entry.followsList, undo: entry.undo)
             }
         } else {
             ChooseAList()
@@ -349,7 +349,7 @@ struct CallSuggestionsView: View {
                     large(lead, others)
                 }
             } else {
-                AllQuiet(followsList: entry.followsList)
+                AllQuiet(followsList: entry.followsList, undo: entry.undo)
             }
         } else {
             ChooseAList()
@@ -540,6 +540,9 @@ struct CallLink: View {
 /// list's cards, since that is where the user pointed the widget.
 struct AllQuiet: View {
     let followsList: Int64?
+    /// A Later can leave no one to show (the list's last person); its Undo
+    /// still has to be reachable for its ten seconds (WIDGET-18).
+    var undo: UUID?
 
     var body: some View {
         VStack(spacing: OrbitTheme.Spacing.s2) {
@@ -550,6 +553,9 @@ struct AllQuiet: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) {
+            if let undo { UndoButton(requestId: undo) }
+        }
         .widgetURL(followsList.map(WidgetLinks.list))
     }
 }
