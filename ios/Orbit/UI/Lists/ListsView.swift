@@ -67,8 +67,13 @@ struct ListSettingsView: View {
     @State private var name = ""
     @State private var confirmingArchive = false
 
-    /// The "How often" choices, in hours.
-    private static let choices = [24, 72, 168, 336, 720, 2160]
+    /// The "How often" choices, in hours: a fixed set plus whatever the list
+    /// runs on now, so the picker always shows the real rhythm.
+    private static let presets = [24, 48, 72, 168, 336, 720, 2160]
+    private var choices: [Int] {
+        let current = model.everyHours(listId: listId)
+        return Array(Set(Self.presets + (current.map { [$0] } ?? []))).sorted()
+    }
 
     var body: some View {
         Form {
@@ -87,7 +92,7 @@ struct ListSettingsView: View {
             }
             Section("How often") {
                 Picker("Bring someone up", selection: howOften) {
-                    ForEach(Self.choices, id: \.self) { hours in
+                    ForEach(choices, id: \.self) { hours in
                         Text(EveryLabel.text(hours: hours).capitalizedFirst).tag(hours)
                     }
                 }
@@ -121,10 +126,7 @@ struct ListSettingsView: View {
     /// The picker shows the list's current rhythm; a choice saves at once.
     private var howOften: Binding<Int> {
         Binding(
-            get: {
-                let hours = model.everyHours(listId: listId) ?? 72
-                return Self.choices.min { abs($0 - hours) < abs($1 - hours) } ?? 72
-            },
+            get: { model.everyHours(listId: listId) ?? 48 },
             set: { model.setHowOften(listId: listId, hours: $0) }
         )
     }
