@@ -67,7 +67,15 @@ private struct ListCard: View {
     let list: OrbitList
 
     var body: some View {
-        let now = Date()
+        // The strip's seven days end today, so read the clock each minute:
+        // Home left open past midnight moves on with it.
+        TimelineView(.everyMinute) { context in
+            card(now: context.date)
+        }
+    }
+
+    @ViewBuilder
+    private func card(now: Date) -> some View {
         let sequence = model.sequence(listId: list.id, at: now)
         let next = sequence.first
         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.s2) {
@@ -91,7 +99,7 @@ private struct ListCard: View {
             }
             // The strip opens the Week screen, on this week (HOME-15).
             NavigationLink(value: Route.week(list.id)) {
-                WeekRow(days: model.week(listId: list.id))
+                WeekRow(days: model.week(listId: list.id, today: now))
             }
             .buttonStyle(.plain)
             .accessibilityHint("See your week")

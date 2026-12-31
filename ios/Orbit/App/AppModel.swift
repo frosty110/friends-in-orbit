@@ -66,8 +66,8 @@ final class AppModel {
 
     /// The list's week row (HOME-15): the seven days ending today, with the
     /// calls of the people on the list.
-    func week(listId: Int64) -> [RhythmDay] {
-        Rhythm.week(calls: listCalls(listId: listId), today: Date())
+    func week(listId: Int64, today: Date) -> [RhythmDay] {
+        Rhythm.week(calls: listCalls(listId: listId), today: today)
     }
 
     /// Every call with someone on the list, for its strip and its Week screen.

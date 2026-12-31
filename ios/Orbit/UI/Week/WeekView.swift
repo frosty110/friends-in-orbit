@@ -21,7 +21,12 @@ struct WeekView: View {
                 MessageView(heading: "Orbit couldn't load this week", message: "This list isn't here anymore.",
                             actionTitle: "Go back", action: { if !model.path.isEmpty { model.path.removeLast() } })
             } else {
-                content
+                // Re-read the clock each minute, so a screen left open past
+                // midnight, or found again the next day, shows the new
+                // seven days, as Home's strip does (page-views/week.md).
+                TimelineView(.everyMinute) { context in
+                    content(today: context.date)
+                }
             }
         }
         .background(OrbitTheme.Colors.background.ignoresSafeArea())
@@ -37,8 +42,7 @@ struct WeekView: View {
         }
     }
 
-    private var content: some View {
-        let today = Date()
+    private func content(today: Date) -> some View {
         let calls = model.listCalls(listId: listId)
         let furthest = WeekLayout.furthestWeekBack(calls: calls, today: today)
         let shown = min(weeksBack, furthest)
