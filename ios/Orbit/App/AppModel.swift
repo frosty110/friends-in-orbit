@@ -146,6 +146,12 @@ final class AppModel {
     }
 
     private func dial(_ contact: Contact) {
+        // iOS won't dial * or # from a link, and dropping them would dial a
+        // different number (a *67 prefix joined onto it), so say so instead.
+        if contact.phoneNumber.contains(where: { $0 == "*" || $0 == "#" }) {
+            notice = "iPhone can't dial * or # from Orbit. Call from the Phone app, then use Log a connection."
+            return
+        }
         // Keep the pause (",") and wait (";") before an extension, so the
         // extension is dialed after the number rather than joined onto it.
         let dialable = contact.phoneNumber.filter { $0.isNumber || "+,;".contains($0) }
