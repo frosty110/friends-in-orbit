@@ -10,6 +10,8 @@ android/.cxx/
 
 # iOS / Xcode (ios/). Orbit.xcodeproj is generated from ios/project.yml.
 ios/Orbit.xcodeproj/
+# Written by xcodegen from project.yml's info: and entitlements:.
+ios/Support/
 ios/OrbitCore/.build/
 ios/OrbitCore/.swiftpm/
 ios/build/

@@ -83,6 +83,14 @@ public final class OrbitRepository {
         )
     }
 
+    /// What the widget shows now (WIDGET-01, WIDGET-02): every active list's
+    /// head, ranked across lists, all sequenced at one instant.
+    public func widgetSnapshot(at now: Date? = nil) -> WidgetSnapshot {
+        let now = now ?? clock.now()
+        let heads = lists.compactMap { list in sequence(listId: list.id, at: now).first.map { (list: list, head: $0) } }
+        return WidgetSnapshot(people: WidgetSurface.people(heads: heads))
+    }
+
     /// When you last spoke: the latest connection, never an attempt. Android's
     /// `lastSpokeAt` (HOME-3); attempts still count for scheduling.
     public func lastSpokeAt(contactId: Int64) -> Date? {
